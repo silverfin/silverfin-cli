@@ -387,6 +387,24 @@ describe("sfApi", () => {
 
       expect(result).toEqual({ dutchDisabled: true });
     });
+
+    it("should find the export file when another entry on the page has a blank name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "wanted" }]);
+      axiosMock.onGet("export_files/2").reply(200, { id: 2, name_nl: "wanted" });
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ id: 2, name_nl: "wanted" });
+    });
+
+    it("should not report Dutch disabled when some entries on the page have a name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "dutch_name" }]);
+      axiosMock.onGet("export_files").replyOnce(200, []);
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
+    });
   });
 
   // ─── Account Templates ────────────────────────────────────────────────────
@@ -473,6 +491,24 @@ describe("sfApi", () => {
       const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
 
       expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should find the account template when another entry on the page has a blank name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "wanted" }]);
+      axiosMock.onGet("account_templates/2").reply(200, { id: 2, name_nl: "wanted" });
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ id: 2, name_nl: "wanted" });
+    });
+
+    it("should not report Dutch disabled when some entries on the page have a name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "dutch_name" }]);
+      axiosMock.onGet("account_templates").replyOnce(200, []);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
     });
   });
 
