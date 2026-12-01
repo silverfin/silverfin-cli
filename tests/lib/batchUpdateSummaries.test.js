@@ -79,6 +79,29 @@ describe("Batch update error summaries", () => {
       expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("get-shared-part-id --all"));
     });
 
+    it("names why a template was skipped: its folder name or config.json", () => {
+      errorUtils.printExportFileBatchErrorSummary([{ kind: "skipped", name: "exp1" }]);
+      expect(consola.error).toHaveBeenCalledWith("Export file exp1: skipped, its folder name or config.json is invalid (see the warning above)");
+    });
+
+    it("prints a line for an unknown kind, so the count and the lines match", () => {
+      errorUtils.printSharedPartBatchErrorSummary([
+        { kind: "validation_failed", name: "sp1", message: "name: can't be blank" },
+        { kind: "something_new", name: "sp2" },
+      ]);
+      expect(consola.error).toHaveBeenCalledWith("Shared part update finished with 2 error(s):");
+      expect(consola.error).toHaveBeenCalledWith("Shared part sp1: name: can't be blank");
+      expect(consola.error).toHaveBeenCalledWith("Shared part sp2: something_new");
+    });
+
+    it.each([
+      ["printReconciliationBatchErrorSummary", "silverfin get-reconciliation-id --handle <handle>"],
+      ["printAccountTemplateBatchErrorSummary", 'silverfin get-account-template-id --name "<name>"'],
+    ])("%s uses the right placeholder in the one-template hint", (fn, command) => {
+      errorUtils[fn]([{ kind: "missing_id", handle: "t1", name: "t1" }]);
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining(command));
+    });
+
     it("printAccountTemplateBatchErrorSummary lists a skipped template without the missing-id hint", () => {
       errorUtils.printAccountTemplateBatchErrorSummary([{ kind: "skipped", name: "at1" }]);
       expect(consola.error).toHaveBeenCalledWith("Account template update finished with 1 error(s):");
