@@ -8,6 +8,7 @@ jest.mock("../../../lib/api/sfApi");
 const SF = require("../../../lib/api/sfApi");
 const consola = require("consola");
 const toolkit = require("../../../index");
+const errorUtils = require("../../../lib/utils/errorUtils");
 
 describe("update-account-template", () => {
   let tempDir;
@@ -17,6 +18,7 @@ describe("update-account-template", () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    errorUtils.resetDutchDisabledWarnings();
 
     tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), "sf-cli-test-"));
 
@@ -53,6 +55,20 @@ describe("update-account-template", () => {
 
       expect(SF.updateAccountTemplate).toHaveBeenCalledWith("firm", "1001", 1101, expect.any(Object));
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining("account_1"));
+      expect(consola.warn).not.toHaveBeenCalled();
+    });
+
+    it("should warn about Dutch disabled once per run, not per template", async () => {
+      const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
+      await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+
+      SF.updateAccountTemplate.mockResolvedValue({ status: 201, data: { id: 1 } });
+
+      await toolkit.publishAccountTemplateByName("firm", "1001", "account_1");
+      await toolkit.publishAccountTemplateByName("firm", "1001", "account_1");
+
+      expect(consola.success).toHaveBeenCalledTimes(2);
+      expect(consola.warn).toHaveBeenCalledTimes(1);
     });
 
     it("should report success when the firm has Dutch disabled and omits name_nl", async () => {
@@ -68,6 +84,7 @@ describe("update-account-template", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Account template updated: account_1");
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
       expect(consola.error).not.toHaveBeenCalled();
     });
 
@@ -128,6 +145,7 @@ describe("update-account-template", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Account template updated: account_1 (ID: 1101)");
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
       expect(consola.error).not.toHaveBeenCalled();
     });
 

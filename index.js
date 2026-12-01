@@ -16,6 +16,11 @@ function isSuccessfulResponse(response) {
   return Boolean(response?.status >= 200 && response.status < 300);
 }
 
+// A saved update whose response leaves name_nl out comes from a firm or partner with Dutch disabled (#232)
+function warnIfDutchDisabled(response, type, envId) {
+  if (!response?.data?.name_nl) errorUtils.dutchDisabledAfterUpdate(type, envId);
+}
+
 async function fetchReconciliationById(type, envId, id) {
   try {
     const template = await SF.readReconciliationTextById(type, envId, id);
@@ -426,6 +431,7 @@ async function publishExportFileByName(
 
     if (isSuccessfulResponse(response)) {
       consola.success(`Export file updated: ${name}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
@@ -485,6 +491,7 @@ async function publishExportFileById(type, envId, exportFileId, message = "Updat
 
     if (isSuccessfulResponse(response)) {
       consola.success(`Export file updated: ${matchingHandle} (ID: ${exportFileId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Export file update failed for ID: ${exportFileId} in ${type} ${envId}`);
@@ -680,6 +687,7 @@ async function publishAccountTemplateByName(
 
     if (isSuccessfulResponse(response)) {
       consola.success(`Account template updated: ${name}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
@@ -745,6 +753,7 @@ async function publishAccountTemplateById(type, envId, accountTemplateId, messag
 
     if (isSuccessfulResponse(response)) {
       consola.success(`Account template updated: ${matchingHandle} (ID: ${accountTemplateId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Account template update failed for ID: ${accountTemplateId} in ${type} ${envId}`);

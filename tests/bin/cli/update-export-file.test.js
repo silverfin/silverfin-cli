@@ -8,6 +8,7 @@ jest.mock("../../../lib/api/sfApi");
 const SF = require("../../../lib/api/sfApi");
 const consola = require("consola");
 const toolkit = require("../../../index");
+const errorUtils = require("../../../lib/utils/errorUtils");
 
 describe("update-export-file", () => {
   let tempDir;
@@ -17,6 +18,7 @@ describe("update-export-file", () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    errorUtils.resetDutchDisabledWarnings();
 
     tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), "sf-cli-test-"));
 
@@ -53,6 +55,20 @@ describe("update-export-file", () => {
 
       expect(SF.updateExportFile).toHaveBeenCalledWith("firm", "1001", 2201, expect.any(Object));
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining("export_1"));
+      expect(consola.warn).not.toHaveBeenCalled();
+    });
+
+    it("should warn about Dutch disabled once per run, not per template", async () => {
+      const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
+      await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+
+      SF.updateExportFile.mockResolvedValue({ status: 201, data: { id: 1 } });
+
+      await toolkit.publishExportFileByName("firm", "1001", "export_1");
+      await toolkit.publishExportFileByName("firm", "1001", "export_1");
+
+      expect(consola.success).toHaveBeenCalledTimes(2);
+      expect(consola.warn).toHaveBeenCalledTimes(1);
     });
 
     it("should report success when the response omits name_nl", async () => {
@@ -65,6 +81,7 @@ describe("update-export-file", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Export file updated: export_1");
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
       expect(consola.error).not.toHaveBeenCalled();
     });
 
@@ -110,6 +127,7 @@ describe("update-export-file", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Export file updated: export_1 (ID: 2201)");
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
     });
 
     it("should return false when no local export file has the given id", async () => {
