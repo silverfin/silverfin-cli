@@ -921,6 +921,7 @@ Source: `lib/utils/templateUtils.js`
 | `missingLiquidCode` | should return true and not throw for null template | Verifies that passing `null` as the template returns `true` with a warning rather than throwing. |
 | `missingNameNL` | should return false when template has name_nl | Verifies that `false` is returned when `name_nl` is present and non-empty. |
 | `missingNameNL` | should return true and warn when name_nl is missing but name_en is present | Verifies that `true` is returned and a warning is logged when `name_nl` is null. |
+| `missingNameNL` | should set exit code 1 when it skips, so a skipped import does not exit 0 | Verifies that `process.exitCode` is set to 1 when a template is skipped for a missing `name_nl`, so a CI import on a Dutch-off firm fails instead of going green having written nothing (#232). |
 | `missingNameNL` | should return true and warn when all names are missing | Verifies that `true` is returned and a warning is logged when both `name_nl` and `name_en` are empty. |
 | `missingNameNL` | should return true and warn when template is empty object | Verifies that `true` is returned and a warning is logged when the template object has no name fields at all. |
 | `missingNameNL` | should name a reconciliation by its handle when it warns | Verifies that the warning labels the template with its `handle` when there is one, so a skipped reconciliation import is recognisable (#232). |
