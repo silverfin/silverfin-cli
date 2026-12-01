@@ -24,6 +24,7 @@ jest.mock("../../../lib/api/axiosFactory", () => ({
 }));
 
 jest.mock("consola");
+const consola = require("consola");
 
 // Load API response fixtures
 const reconciliationSingle = require("../../../fixtures/api-responses/reconciliation-texts/single.json");
@@ -207,11 +208,11 @@ describe("sfApi", () => {
 
     it("should return the 422 response instead of exiting so the caller can name the template", async () => {
       axiosMock.onPost(`reconciliations/${reconciliationSingle.id}`).reply(422, { name_nl: ["can't be blank"] });
-      const apiUtils = require("../../../lib/utils/apiUtils");
 
       const result = await SF.updateReconciliationText("firm", 100, reconciliationSingle.id, {});
 
-      expect(apiUtils.responseErrorHandler).not.toHaveBeenCalled();
+      // validationErrorHandler calls the real responseErrorHandler, which would log the 422
+      expect(consola.error).not.toHaveBeenCalled();
       expect(result.status).toBe(422);
       expect(result.data).toEqual({ name_nl: ["can't be blank"] });
     });
@@ -232,11 +233,10 @@ describe("sfApi", () => {
   ])("%s on 422", (method, url) => {
     it("should return the 422 response instead of exiting", async () => {
       axiosMock.onPost(url).reply(422, { name_nl: ["can't be blank"] });
-      const apiUtils = require("../../../lib/utils/apiUtils");
 
       const result = await SF[method]("firm", 100, 5, {});
 
-      expect(apiUtils.responseErrorHandler).not.toHaveBeenCalled();
+      expect(consola.error).not.toHaveBeenCalled();
       expect(result.status).toBe(422);
     });
   });
