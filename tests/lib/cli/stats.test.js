@@ -546,6 +546,103 @@ describe("cli/stats", () => {
       expect(loggedTemplateInfoLine("Export Files")).toBe(`Export Files with template info md: 0 (0%)`);
       expect(loggedTemplateInfoLine("All")).toBe(`All templates with template info md: 1 (33.33%)`);
     });
+
+    describe("in the stats CSVs", () => {
+      const readCsv = (fileName) => {
+        const lines = fs.readFileSync(path.join(tempDir, "stats", fileName), "utf-8").trim().split("\r\n");
+        return { lines, header: lines[0].split(";"), values: lines[1].split(";") };
+      };
+
+      it("should add the template info columns at the end of the overview CSV", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { header } = readCsv("overview.csv");
+        expect(header).toHaveLength(42);
+        expect(header.slice(-10)).toEqual([
+          "All templates with template info md",
+          "All templates with template info md (%)",
+          "Reconciliations with template info md",
+          "Reconciliations with template info md (%)",
+          "Account Templates with template info md",
+          "Account Templates with template info md (%)",
+          "Shared Parts with template info md",
+          "Shared Parts with template info md (%)",
+          "Export Files with template info md",
+          "Export Files with template info md (%)",
+        ]);
+      });
+
+      it("should keep every existing column of the overview CSV in its place", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { header } = readCsv("overview.csv");
+        expect(header[0]).toBe("Period - Start");
+        expect(header[31]).toBe("Account Templates - templates with at least two tests (%)");
+      });
+
+      it("should write the template info counts under their columns in the overview CSV", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplate("reconciliation_texts", "reconciliation_text_2");
+        writeTemplate("account_templates", "account_1");
+        writeTemplate("shared_parts", "shared_part_1");
+        writeTemplate("export_files", "export_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("account_templates", "account_1");
+        writeTemplateInfo("shared_parts", "shared_part_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { values } = readCsv("overview.csv");
+        expect(values).toHaveLength(42);
+        // All, Reconciliations, Account Templates, Shared Parts, Export Files: count then %
+        expect(values.slice(-10)).toEqual(["3", "60", "1", "50", "1", "100", "1", "100", "0", "0"]);
+      });
+
+      it("should add the template info columns at the end of a workflow CSV, without shared parts", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplate("account_templates", "account_1");
+        writeTemplate("export_files", "export_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("export_files", "export_1");
+        writeWorkflow("workflow_valid", VALID_WORKFLOW);
+
+        await stats.generateWorkflowOverview("2024-01-01", "workflow_valid");
+
+        const { header, values } = readCsv("workflow_valid_stats.csv");
+        expect(header).toHaveLength(38);
+        expect(header[29]).toBe("Account Templates - templates with at least two tests (%)");
+        expect(header.slice(-8)).toEqual([
+          "All templates with template info md",
+          "All templates with template info md (%)",
+          "Reconciliations with template info md",
+          "Reconciliations with template info md (%)",
+          "Account Templates with template info md",
+          "Account Templates with template info md (%)",
+          "Export Files with template info md",
+          "Export Files with template info md (%)",
+        ]);
+        expect(values.slice(-8)).toEqual(["2", "66.67", "1", "100", "0", "0", "1", "100"]);
+      });
+
+      it("should leave the header of an existing CSV untouched", async () => {
+        // A stats file written before the template info columns existed
+        const oldHeader = "Period - Start;Period - End;yaml files created in period";
+        fs.mkdirSync(path.join(tempDir, "stats"));
+        fs.writeFileSync(path.join(tempDir, "stats", "overview.csv"), `${oldHeader}\r\n2023-01-01;2023-12-31;1`);
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { lines } = readCsv("overview.csv");
+        expect(lines[0]).toBe(oldHeader);
+        expect(lines).toHaveLength(3);
+        expect(lines[2].split(";")).toHaveLength(42);
+      });
+    });
   });
 
   // ─── generateOverview (whole repository) ───────────────────────────────────
