@@ -50,7 +50,7 @@ describe("get-export-file-id", () => {
       const result = await toolkit.getTemplateId("firm", "2000", "exportFile", "export_1");
 
       expect(result).toBe(true);
-      expect(SF.findExportFileByName).toHaveBeenCalledWith("firm", "2000", "export_1", 1, expect.objectContaining({ name_en: "Export File 1" }));
+      expect(SF.findExportFileByName).toHaveBeenCalledWith("firm", "2000", "export_1");
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining("export_1"));
 
       const configPath = path.join(tempDir, "export_files", "export_1", "config.json");
@@ -68,6 +68,21 @@ describe("get-export-file-id", () => {
 
       expect(result).toBe(false);
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("export_1"));
+    });
+
+    it("should show the enable-Dutch message and return false when Dutch is disabled", async () => {
+      const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
+      await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+      const originalExitCode = process.exitCode;
+
+      SF.findExportFileByName.mockResolvedValue({ dutchDisabled: true });
+
+      const result = await toolkit.getTemplateId("firm", "1001", "exportFile", "export_1");
+
+      expect(result).toBe(false);
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("Export file export_1: firm 1001 has Dutch disabled"));
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
   });
 });

@@ -79,15 +79,19 @@ describe("create-account-template", () => {
       expect(config.id["2000"]).toBe(99003);
     });
 
-    it("should look the template up with the local config's names", async () => {
+    it("should stop with the enable-Dutch message instead of creating a duplicate when Dutch is disabled", async () => {
       const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
       await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+      const originalExitCode = process.exitCode;
 
-      SF.findAccountTemplateByName.mockResolvedValue({ id: 1, name_en: "x" });
+      SF.findAccountTemplateByName.mockResolvedValue({ dutchDisabled: true });
 
       await toolkit.newAccountTemplate("firm", "2000", "account_1");
 
-      expect(SF.findAccountTemplateByName).toHaveBeenCalledWith("firm", "2000", "account_1", 1, expect.objectContaining({ name_nl: "account_1" }));
+      expect(SF.createAccountTemplate).not.toHaveBeenCalled();
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining('Account template "account_1": firm 2000 has Dutch disabled'));
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should report failure and set a non-zero exit code when creation is rejected", async () => {

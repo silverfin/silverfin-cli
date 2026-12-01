@@ -50,7 +50,7 @@ describe("get-account-template-id", () => {
       const result = await toolkit.getTemplateId("firm", "2000", "accountTemplate", "account_1");
 
       expect(result).toBe(true);
-      expect(SF.findAccountTemplateByName).toHaveBeenCalledWith("firm", "2000", "account_1", 1, expect.objectContaining({ name_en: "Account Template 1" }));
+      expect(SF.findAccountTemplateByName).toHaveBeenCalledWith("firm", "2000", "account_1");
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining("account_1"));
 
       const configPath = path.join(tempDir, "account_templates", "account_1", "config.json");
@@ -68,6 +68,21 @@ describe("get-account-template-id", () => {
 
       expect(result).toBe(false);
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("account_1"));
+    });
+
+    it("should show the enable-Dutch message and return false when Dutch is disabled", async () => {
+      const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
+      await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+      const originalExitCode = process.exitCode;
+
+      SF.findAccountTemplateByName.mockResolvedValue({ dutchDisabled: true });
+
+      const result = await toolkit.getTemplateId("firm", "1001", "accountTemplate", "account_1");
+
+      expect(result).toBe(false);
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("Account template account_1: firm 1001 has Dutch disabled"));
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
   });
 });

@@ -1,6 +1,7 @@
 const SF = require("./lib/api/sfApi");
 const fsUtils = require("./lib/utils/fsUtils");
 const errorUtils = require("./lib/utils/errorUtils");
+const templateUtils = require("./lib/utils/templateUtils");
 const { ReconciliationText } = require("./lib/templates/reconciliationText");
 const { SharedPart } = require("./lib/templates/sharedPart");
 const { firmCredentials } = require("./lib/api/firmCredentials");
@@ -13,14 +14,6 @@ const { consola } = require("consola");
 // the response (#232). The API error handlers return undefined for a handled 400/404.
 function isSuccessfulResponse(response) {
   return Boolean(response?.status >= 200 && response.status < 300);
-}
-
-// The name_* fields of a local account template or export file config, so a lookup by
-// name can still match on a firm that omits name_nl (#232). Empty when there is no local config.
-function localTemplateNames(templateType, name) {
-  if (!fsUtils.configExists(templateType, name)) return {};
-  const config = fsUtils.readConfig(templateType, name);
-  return Object.fromEntries(Object.entries(config).filter(([key]) => key.startsWith("name_")));
 }
 
 async function fetchReconciliationById(type, envId, id) {
@@ -297,8 +290,13 @@ async function newAllReconciliations(type, envId) {
 
 async function fetchExportFileByName(type, envId, name) {
   try {
-    const template = await SF.findExportFileByName(type, envId, name, 1, localTemplateNames("exportFile", name));
+    const template = await SF.findExportFileByName(type, envId, name);
 
+    if (template?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Export file "${name}"`, type, envId);
+      process.exit(1);
+      return;
+    }
     if (!template) {
       consola.error(`Export file "${name}" wasn't found in ${type} ${envId}`);
       process.exit(1);
@@ -512,7 +510,12 @@ async function publishAllExportFiles(type, envId, message = "updated through the
 
 async function newExportFile(type, envId, name) {
   try {
-    const existingTemplate = await SF.findExportFileByName(type, envId, name, 1, localTemplateNames("exportFile", name));
+    const existingTemplate = await SF.findExportFileByName(type, envId, name);
+    // Without name_nl the "already exists" check can't see the template, so creating would duplicate it
+    if (existingTemplate?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Export file "${name}"`, type, envId);
+      return;
+    }
     if (existingTemplate) {
       consola.warn(`Export file "${name}" already exists on ${type} ${envId}. Skipping its creation`);
       return;
@@ -543,8 +546,13 @@ async function newAllExportFiles(type, envId) {
 
 async function fetchAccountTemplateByName(type, envId, name) {
   try {
-    const template = await SF.findAccountTemplateByName(type, envId, name, 1, localTemplateNames("accountTemplate", name));
+    const template = await SF.findAccountTemplateByName(type, envId, name);
 
+    if (template?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Account template "${name}"`, type, envId);
+      process.exit(1);
+      return;
+    }
     if (!template) {
       consola.error(`Account template "${name}" wasn't found in ${type} ${envId}`);
       process.exit(1);
@@ -762,8 +770,13 @@ async function publishAllAccountTemplates(type, envId, message = "updated throug
 
 async function newAccountTemplate(type, envId, name) {
   try {
-    const existingTemplate = await SF.findAccountTemplateByName(type, envId, name, 1, localTemplateNames("accountTemplate", name));
+    const existingTemplate = await SF.findAccountTemplateByName(type, envId, name);
 
+    // Without name_nl the "already exists" check can't see the template, so creating would duplicate it
+    if (existingTemplate?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Account template "${name}"`, type, envId);
+      return;
+    }
     if (existingTemplate) {
       consola.warn(`Account template "${name}" already exists on ${type} ${envId}. Skipping its creation`);
       return;
@@ -1295,14 +1308,18 @@ async function getTemplateId(type, envId, templateType, handle) {
       templateText = await SF.findReconciliationTextByHandle(type, envId, handle);
       break;
     case "exportFile":
-      templateText = await SF.findExportFileByName(type, envId, handle, 1, localTemplateNames("exportFile", handle));
+      templateText = await SF.findExportFileByName(type, envId, handle);
       break;
     case "sharedPart":
       templateText = await SF.findSharedPartByName(type, envId, handle);
       break;
     case "accountTemplate":
-      templateText = await SF.findAccountTemplateByName(type, envId, handle, 1, localTemplateNames("accountTemplate", handle));
+      templateText = await SF.findAccountTemplateByName(type, envId, handle);
       break;
+  }
+
+  if (templateText?.dutchDisabled) {
+    return errorUtils.dutchDisabled(`${templateUtils.TEMPLATE_TYPE_NAMES[templateType]} ${handle}`, type, envId);
   }
 
   if (!templateText) {
