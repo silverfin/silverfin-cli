@@ -290,7 +290,8 @@ Source: `index.js` → `lib/templates/reconciliationText.js`
 | `fetchReconciliationById` | should import reconciliation and create necessary files (partner, new) | Verifies that when importing from a partner environment the ID is stored under `partner_id` instead of `id` in `config.json`. |
 | `fetchReconciliationById` | should import the reconciliation and update necessary files (partner, existing) | Verifies that an existing partner reconciliation is updated and the `partner_id` mapping is preserved correctly. |
 | `fetchReconciliationById` | should handle reconciliation not found by ID | Verifies that when the API returns no data an error message is logged and `process.exit(1)` is called without creating any files. |
-| `fetchReconciliationById` | should handle API error when fetching by ID | Verifies that an API rejection is caught, an error is logged, and `process.exit(1)` is called without creating any files. |
+| `fetchReconciliationById` | should handle API error when fetching by ID | Verifies that an API rejection is caught, its message is logged through `errorHandler`, and `process.exit(1)` is called without creating any files. |
+| `fetchReconciliationById` | should report a 503 without the stack trace or a bug-report request | Verifies that an outage during an import goes through `errorHandler`: the short message names the firm, no "Please open an issue", exit 1 (#288). |
 | `fetchReconciliationByHandle` | should find reconciliation by handle remotely when not local | Verifies that when no local config exists the handle is looked up remotely and the reconciliation is then fetched by its resolved ID. |
 
 ---
@@ -760,6 +761,8 @@ Source: `lib/utils/errorUtils.js`
 | `apiUnavailable` | names the host of a plain request instead of blaming the Silverfin API | Verifies that a request without a `baseURL` (e.g. a presigned download) is attributed to its host. |
 | `apiUnavailable` | keeps the Silverfin API wording for a request with a baseURL | Verifies that requests through the API instances still say "The Silverfin API". |
 | `apiUnavailable` | suggests --verbose only when it is off | Verifies that the `--verbose` hint is printed at the default level and left out at debug level. |
+| `printableError` | gives the readable line for an outage | Verifies that a 5xx is turned into the short message for loops that carry on. |
+| `printableError` | gives back any other error itself | Verifies that an unexpected error is returned unchanged, so its stack is still logged. |
 
 ---
 

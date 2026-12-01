@@ -241,4 +241,19 @@ describe("utils/errorUtils", () => {
       expect(stderrSpy.mock.calls.flat().join("\n")).not.toContain("Please open an issue");
     });
   });
+
+  // ─── printableError ─────────────────────────────────────────────────────────
+
+  describe("printableError", () => {
+    it("gives the readable line for an outage", () => {
+      expect(errorUtils.printableError(serverError(503, "Service Unavailable", { headers: { "X-Firm-ID": 542 } }))).toBe(
+        "The Silverfin API returned a server error 503 (Service Unavailable) for firm 542."
+      );
+    });
+
+    it("gives back any other error itself, so its stack is still logged", () => {
+      const error = new Error("something unexpected");
+      expect(errorUtils.printableError(error)).toBe(error);
+    });
+  });
 });

@@ -28,8 +28,7 @@ async function fetchReconciliationById(type, envId, id) {
       template,
     };
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -61,8 +60,7 @@ async function fetchReconciliationByHandle(type, envId, handle) {
 
     fetchReconciliationById(type, envId, id);
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -81,7 +79,7 @@ async function fetchAllReconciliations(type, envId, page = 1) {
 
       if (saved) consola.success(`Reconciliation "${template.handle}" imported from ${type} ${envId}`);
     } catch (error) {
-      consola.error(error);
+      consola.error(errorUtils.printableError(error));
     }
   }
 
@@ -113,7 +111,7 @@ async function fetchExistingReconciliations(type, envId) {
         await fetchReconciliationById(type, envId, templateId);
       }
     } catch (error) {
-      consola.error(error);
+      consola.error(errorUtils.printableError(error));
     }
   }
 }
@@ -294,8 +292,7 @@ async function fetchExportFileByName(type, envId, name) {
       consola.success(`Export file "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -319,8 +316,7 @@ async function fetchExportFileById(type, envId, id) {
       template,
     };
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -540,8 +536,7 @@ async function fetchAccountTemplateByName(type, envId, name) {
       consola.success(`Account template "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -559,8 +554,7 @@ async function fetchAccountTemplateById(type, envId, id) {
       consola.success(`Account template "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -798,8 +792,7 @@ async function fetchSharedPartById(type, envId, sharedPartId) {
 
     return template.data;
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -829,7 +822,7 @@ async function fetchAllSharedParts(type, envId, page = 1) {
     try {
       await fetchSharedPartById(type, envId, sharedPart.id);
     } catch (error) {
-      consola.error(error);
+      consola.error(errorUtils.printableError(error));
     }
   }
 
@@ -859,7 +852,7 @@ async function fetchExistingSharedParts(type, envId) {
         await fetchSharedPartById(type, envId, templateId);
       }
     } catch (error) {
-      consola.error(error);
+      consola.error(errorUtils.printableError(error));
     }
   }
 }
