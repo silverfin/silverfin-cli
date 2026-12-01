@@ -175,7 +175,7 @@ describe("utils/errorUtils", () => {
     });
 
     it.each(["ENOTFOUND", "ECONNRESET", "ECONNABORTED", "ERR_NETWORK"])("reports the network error code %p and points at the connection", (code) => {
-      errorUtils.apiUnavailable(axiosError("network down", { code, config: { headers: { "X-Firm-ID": 542 } } }));
+      errorUtils.apiUnavailable(axiosError("network down", { code, request: {}, config: { headers: { "X-Firm-ID": 542 } } }));
       expect(consola.error).toHaveBeenCalledWith(`The Silverfin API could not be reached for firm 542: ${code}.`);
       expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("VPN or proxy"));
       expect(exitSpy).toHaveBeenCalledWith(1);
@@ -206,8 +206,37 @@ describe("utils/errorUtils", () => {
       expect(exitSpy).not.toHaveBeenCalled();
     });
 
+    it("leaves a request that was never sent alone, so a config or CLI bug is still reported as one", () => {
+      const error = axiosError("Unsupported protocol live.getsilverfin.com:", { code: "ERR_BAD_REQUEST", config: {} });
+      expect(errorUtils.apiUnavailable(error)).toBe(false);
+      expect(exitSpy).not.toHaveBeenCalled();
+    });
+
+    it("names the host of a plain request instead of blaming the Silverfin API", () => {
+      errorUtils.apiUnavailable(serverError(503, "Service Unavailable", { url: "https://files.example.com/export.pdf?sig=abc" }));
+      expect(consola.error).toHaveBeenCalledWith("files.example.com returned a server error 503 (Service Unavailable).");
+    });
+
+    it("keeps the Silverfin API wording for a request with a baseURL", () => {
+      errorUtils.apiUnavailable(serverError(503, "Service Unavailable", { baseURL: "https://live.getsilverfin.com/api/v4/f/542", url: "reconciliations" }));
+      expect(consola.error).toHaveBeenCalledWith("The Silverfin API returned a server error 503 (Service Unavailable).");
+    });
+
+    it("suggests --verbose only when it is off", () => {
+      const originalLevel = consola.level;
+      consola.level = 3;
+      errorUtils.apiUnavailable(serverError(503, "Service Unavailable"));
+      expect(consola.log).toHaveBeenCalledWith("Run the command with --verbose for the stack trace.");
+
+      jest.clearAllMocks();
+      consola.level = 4;
+      errorUtils.apiUnavailable(serverError(503, "Service Unavailable"));
+      expect(consola.log).not.toHaveBeenCalledWith("Run the command with --verbose for the stack trace.");
+      consola.level = originalLevel;
+    });
+
     it("is checked by uncaughtErrors, which the unhandledRejection handler calls", () => {
-      errorUtils.uncaughtErrors(axiosError("getaddrinfo ENOTFOUND live.getsilverfin.com", { code: "ENOTFOUND" }));
+      errorUtils.uncaughtErrors(axiosError("getaddrinfo ENOTFOUND live.getsilverfin.com", { code: "ENOTFOUND", request: {} }));
       expect(consola.error).toHaveBeenCalledWith("The Silverfin API could not be reached: ENOTFOUND.");
       expect(stderrSpy.mock.calls.flat().join("\n")).not.toContain("Please open an issue");
     });

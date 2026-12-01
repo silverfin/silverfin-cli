@@ -756,6 +756,10 @@ Source: `lib/utils/errorUtils.js`
 | `apiUnavailable` | leaves an unhandled 4xx alone | Verifies that a 409 is still reported as a CLI bug. |
 | `apiUnavailable` | leaves an error that is not from axios alone | Verifies that a non-axios `ECONNRESET` is not mistaken for an API failure. |
 | `apiUnavailable` | is checked by uncaughtErrors | Verifies that an unhandled rejection reaching `uncaughtErrors` directly gets the same short message. |
+| `apiUnavailable` | leaves a request that was never sent alone | Verifies that an axios error without `error.request` (bad URL, unsupported protocol, cancelled call) is still reported as a CLI bug, not as a network problem. |
+| `apiUnavailable` | names the host of a plain request instead of blaming the Silverfin API | Verifies that a request without a `baseURL` (e.g. a presigned download) is attributed to its host. |
+| `apiUnavailable` | keeps the Silverfin API wording for a request with a baseURL | Verifies that requests through the API instances still say "The Silverfin API". |
+| `apiUnavailable` | suggests --verbose only when it is off | Verifies that the `--verbose` hint is printed at the default level and left out at debug level. |
 
 ---
 
