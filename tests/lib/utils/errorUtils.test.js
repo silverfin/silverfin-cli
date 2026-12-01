@@ -194,6 +194,14 @@ describe("utils/errorUtils", () => {
       expect(stderrSpy).not.toHaveBeenCalled();
     });
 
+    it("reports a 429 as temporary, without asking for a bug report", () => {
+      expect(errorUtils.apiUnavailable(serverError(429, "Too Many Requests", { headers: { "X-Firm-ID": 542 } }))).toBe(true);
+      expect(consola.error).toHaveBeenCalledWith("The Silverfin API rate limited the request (429) for firm 542.");
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("Wait a minute and run the command again"));
+      expect(stderrSpy).not.toHaveBeenCalled();
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
     it("leaves an unhandled 4xx alone, so it is still reported as a bug", () => {
       expect(errorUtils.apiUnavailable(serverError(409, "Conflict"))).toBe(false);
       expect(exitSpy).not.toHaveBeenCalled();

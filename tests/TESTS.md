@@ -754,6 +754,7 @@ Source: `lib/utils/errorUtils.js`
 | `apiUnavailable` | reports the network error code %p and points at the connection | Verifies that `ENOTFOUND`, `ECONNRESET`, `ECONNABORTED` and `ERR_NETWORK` are named with the firm and a hint to check the connection, VPN or proxy, exiting 1. |
 | `apiUnavailable` | keeps the stack trace for --verbose, and never the error itself | Verifies that only `error.stack` goes to debug output, so the access token in the request config is never logged. |
 | `apiUnavailable` | prints no stack trace without --verbose | Verifies that nothing is written to stderr outside consola. |
+| `apiUnavailable` | reports a 429 as temporary, without asking for a bug report | Verifies that a rate-limited request gets the short "rate limited" line and a wait-and-retry hint, exits 1 and prints no bug-report block or stack, on imports and updates alike. |
 | `apiUnavailable` | leaves an unhandled 4xx alone | Verifies that a 409 is still reported as a CLI bug. |
 | `apiUnavailable` | leaves an error that is not from axios alone | Verifies that a non-axios `ECONNRESET` is not mistaken for an API failure. |
 | `apiUnavailable` | is checked by uncaughtErrors | Verifies that an unhandled rejection reaching `uncaughtErrors` directly gets the same short message. |
