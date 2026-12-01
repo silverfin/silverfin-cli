@@ -81,7 +81,7 @@ describe("update-export-file", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Export file updated: export_1");
-      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
       expect(consola.error).not.toHaveBeenCalled();
     });
 
@@ -127,7 +127,7 @@ describe("update-export-file", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Export file updated: export_1 (ID: 2201)");
-      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
     });
 
     it("should return false when no local export file has the given id", async () => {

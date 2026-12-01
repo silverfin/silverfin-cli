@@ -84,7 +84,7 @@ describe("update-account-template", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Account template updated: account_1");
-      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
       expect(consola.error).not.toHaveBeenCalled();
     });
 
@@ -145,7 +145,7 @@ describe("update-account-template", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Account template updated: account_1 (ID: 1101)");
-      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
       expect(consola.error).not.toHaveBeenCalled();
     });
 

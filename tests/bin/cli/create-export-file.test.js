@@ -9,6 +9,7 @@ jest.mock("../../../lib/api/sfApi");
 const SF = require("../../../lib/api/sfApi");
 const consola = require("consola");
 const toolkit = require("../../../index");
+const errorUtils = require("../../../lib/utils/errorUtils");
 
 describe("create-export-file", () => {
   let tempDir;
@@ -18,6 +19,7 @@ describe("create-export-file", () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    errorUtils.resetDutchDisabledWarnings();
 
     tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), "sf-cli-test-"));
 
@@ -56,6 +58,7 @@ describe("create-export-file", () => {
 
       expect(SF.createExportFile).toHaveBeenCalledWith("firm", "2000", expect.any(Object));
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining("export_1"));
+      expect(consola.warn).not.toHaveBeenCalledWith(expect.stringContaining("Dutch disabled"));
 
       const configPath = path.join(tempDir, "export_files", "export_1", "config.json");
       const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
@@ -78,6 +81,20 @@ describe("create-export-file", () => {
       const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
       expect(config.id["2000"]).toBe(99003);
       expect(fs.existsSync(path.join(tempDir, "export_files", "renamed_by_api"))).toBe(false);
+    });
+
+    it("should warn about Dutch disabled when the create response omits name_nl", async () => {
+      const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
+      await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+
+      // A Dutch-off firm with no export files yet: the lookup finds nothing, so only the response shows it
+      SF.findExportFileByName.mockResolvedValue(null);
+      SF.createExportFile.mockResolvedValue({ status: 201, data: { id: 99004, name_en: "English name" } });
+
+      await toolkit.newExportFile("firm", "2000", "export_1");
+
+      expect(consola.success).toHaveBeenCalledWith('Export file "export_1" created on firm 2000');
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 2000 has Dutch disabled. The change was saved"));
     });
 
     it("should stop with the enable-Dutch message instead of creating a duplicate when Dutch is disabled", async () => {

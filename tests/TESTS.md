@@ -180,7 +180,7 @@ Source: `index.js` → `lib/templates/accountTemplate.js`
 | Function | Test | Description |
 |---|---|---|
 | `newAccountTemplate` | should create account template and store new id on success | Verifies that the API is called with the template payload, the response ID is persisted in `config.json`, and a success message is logged. |
-| `newAccountTemplate` | should store the new id under the local name when the response omits name_nl | Verifies that on a firm with Dutch disabled (no `name_nl` in the 201 response) the new ID is written to the local template's `config.json` and the success message names it (#232). |
+| `newAccountTemplate` | should store the new id under the local name when the response omits name_nl | Verifies that on a firm with Dutch disabled (no `name_nl` in the 201 response) the new ID is written to the local template's `config.json` and the success message names it (#232), and that the Dutch-disabled warning is logged. |
 | `newAccountTemplate` | should stop with the enable-Dutch message instead of creating a duplicate when Dutch is disabled | Verifies that when the lookup reports Dutch disabled the create API is not called, the "enable Dutch" error names the template and the exit code is 1, since the "already exists" check cannot see a template without `name_nl` (#232). |
 | `newAccountTemplate` | should report failure and set a non-zero exit code when creation is rejected | Verifies that a create returning no response logs `creation failed` and sets `process.exitCode` to 1. |
 | `newAccountTemplate` | should skip creation when account template already exists remotely | Verifies that when the remote look-up returns an existing template the create API is not called and a warning is logged. |
@@ -195,6 +195,7 @@ Source: `index.js` → `lib/templates/exportFile.js`
 | `newExportFile` | should create export file and store new id on success | Verifies that the API is called, the returned ID is written to `config.json`, and a success message is logged. |
 | `newExportFile` | should store the new id under the local folder name, not the name returned by the API | Verifies that the ID is saved to the folder the export file was read from, even if the API returns a different `name_nl`. |
 | `newExportFile` | should report a failure and set exit code 1 when the API call returns no response | Verifies that an undefined response (sfApi's 400/404 path) logs an error instead of crashing, and sets `process.exitCode` to `1`. |
+| `newExportFile` | should warn about Dutch disabled when the create response omits name_nl | Verifies that a create on a Dutch-off firm with no export files yet (lookup returns `null`) still succeeds and logs the Dutch-disabled warning (#232). |
 | `newExportFile` | should stop with the enable-Dutch message instead of creating a duplicate when Dutch is disabled | Verifies that when the lookup reports Dutch disabled the create API is not called, the "enable Dutch" error names the template and the exit code is 1 (#232). |
 | `newExportFile` | should skip creation when export file already exists remotely | Verifies that when the remote look-up finds an existing export file the create API is not called and a warning is logged. |
 

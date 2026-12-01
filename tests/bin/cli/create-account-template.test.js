@@ -9,6 +9,7 @@ jest.mock("../../../lib/api/sfApi");
 const SF = require("../../../lib/api/sfApi");
 const consola = require("consola");
 const toolkit = require("../../../index");
+const errorUtils = require("../../../lib/utils/errorUtils");
 
 describe("create-account-template", () => {
   let tempDir;
@@ -18,6 +19,7 @@ describe("create-account-template", () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    errorUtils.resetDutchDisabledWarnings();
 
     tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), "sf-cli-test-"));
 
@@ -55,6 +57,7 @@ describe("create-account-template", () => {
 
       expect(SF.createAccountTemplate).toHaveBeenCalledWith("firm", "2000", expect.any(Object));
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining("account_1"));
+      expect(consola.warn).not.toHaveBeenCalledWith(expect.stringContaining("Dutch disabled"));
 
       const configPath = path.join(tempDir, "account_templates", "account_1", "config.json");
       const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
@@ -74,6 +77,7 @@ describe("create-account-template", () => {
       await toolkit.newAccountTemplate("firm", "2000", "account_1");
 
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining('"account_1" created'));
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 2000 has Dutch disabled. The change was saved"));
       const configPath = path.join(tempDir, "account_templates", "account_1", "config.json");
       const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
       expect(config.id["2000"]).toBe(99003);

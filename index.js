@@ -16,7 +16,7 @@ function isSuccessfulResponse(response) {
   return Boolean(response?.status >= 200 && response.status < 300);
 }
 
-// A saved update whose response leaves name_nl out comes from a firm or partner with Dutch disabled (#232)
+// A saved create or update whose response leaves name_nl out comes from a firm or partner with Dutch disabled (#232)
 function warnIfDutchDisabled(response, type, envId) {
   if (!response?.data?.name_nl) errorUtils.dutchDisabledAfterUpdate(type, envId);
 }
@@ -561,6 +561,7 @@ async function newExportFile(type, envId, name) {
     if (response && response.status == 201 && response.data) {
       ExportFile.updateTemplateId(type, envId, name, response.data.id);
       consola.success(`Export file "${name}" created on ${type} ${envId}`);
+      warnIfDutchDisabled(response, type, envId);
     } else {
       consola.error(`Export file creation failed: ${name}`);
       process.exitCode = 1;
@@ -844,6 +845,7 @@ async function newAccountTemplate(type, envId, name) {
     if (response && response.status == 201 && response.data) {
       AccountTemplate.updateTemplateId(type, envId, name, response.data.id);
       consola.success(`Account template "${name}" created on ${type} ${envId}.`);
+      warnIfDutchDisabled(response, type, envId);
     } else {
       consola.error(`Account template creation failed: ${name}`);
       process.exitCode = 1;

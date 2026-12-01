@@ -68,7 +68,7 @@ describe("update-reconciliation", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Reconciliation updated: reconciliation_text_1");
-      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
     });
 
     it("should return false when config file does not exist", async () => {
@@ -112,7 +112,7 @@ describe("update-reconciliation", () => {
 
       expect(result).toBe(true);
       expect(consola.success).toHaveBeenCalledWith("Reconciliation updated: reconciliation_text_1 (ID: 8801)");
-      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The update was saved"));
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
     });
 
     it("should return false when no local template has the given id", async () => {
