@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.64.0] (01/12/2026)
+`silverfin stats` now reports how many templates have a functional explainer in their `template_info` folder (`{handle}/template_info/{handle}.md`), as a count and a percentage per template type and for all templates, and how many of those md files were created and modified in the `--since` period.
+The new figures are added as 12 columns at the end of `stats/overview.csv` and 10 at the end of each workflow CSV, so existing columns keep their places. As with earlier column additions, a stats file created by an earlier version keeps its old header.
+
 ## [1.63.1] (06/11/2026)
 Fix `create-account-template -p <partner-id>` dropping the partner's `mapping_list_ranges`. The create payload was always filtered down to `firm` ranges, so a template created on a partner arrived with no mapping list association at all — only its base `account_range`. The follow-up `update-account-template` then had to *add* the range instead of updating it, which the API rejects with `422 Not allowed to add range for mapping list <id>`.
 
