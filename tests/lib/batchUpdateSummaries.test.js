@@ -222,7 +222,7 @@ describe("Batch update error summaries", () => {
       fsUtils.configExists.mockReturnValue(true);
       fsUtils.readConfig.mockReturnValue({ id: { [mockEnvId]: "1" } });
       SharedPart.read.mockResolvedValue({ name: "sp_invalid", text: "x" });
-      // name_nl is truthy in the 422 body: must not be read as a success
+      // name is truthy in the 422 body: must not be read as a success
       SF.updateSharedPart.mockResolvedValue({ status: 422, data: { name: ["can't be blank"] } });
 
       const result = await toolkit.publishSharedPartByName(mockType, mockEnvId, "sp_invalid", mockMessage);
