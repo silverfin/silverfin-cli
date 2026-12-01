@@ -427,6 +427,127 @@ describe("cli/stats", () => {
     });
   });
 
+  // ─── template_info md files ────────────────────────────────────────────────
+
+  describe("templates with a template_info md file", () => {
+    const writeMarkdown = (relativePath) => {
+      const filePath = path.join(tempDir, relativePath);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, "# Explainer\n\nWhat the template does\n");
+    };
+
+    const writeTemplateInfo = (folder, handle, fileName = `${handle}.md`) => {
+      writeMarkdown(path.join(folder, handle, "template_info", fileName));
+    };
+
+    // The template info line printed for a template type, e.g. "Reconciliations", or for "All"
+    const loggedTemplateInfoLine = (label) => {
+      const lines = consola.log.mock.calls.map(([line]) => String(line));
+      return lines.find((line) => line.startsWith(label) && line.includes(" with template info md:"));
+    };
+
+    it("should count a template whose template_info folder holds an md file", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("reconciliation_texts", "reconciliation_text_2");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (50%)`);
+    });
+
+    it("should ignore md files outside the template_info folder", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeMarkdown("reconciliation_texts/reconciliation_text_1/tests/README.md");
+      writeMarkdown("reconciliation_texts/reconciliation_text_1/README_functional.md");
+      writeMarkdown("reconciliation_texts/reconciliation_text_1/README.md");
+      writeMarkdown("styles/style_1/details.md");
+      writeMarkdown("README.md");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 0 (0%)`);
+    });
+
+    it("should count a template once when its template_info folder holds several md files", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1", "notes.md");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (100%)`);
+    });
+
+    it("should report every template type, and all of them together", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("account_templates", "account_1");
+      writeTemplate("shared_parts", "shared_part_1");
+      writeTemplate("export_files", "export_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("account_templates", "account_1");
+      writeTemplateInfo("shared_parts", "shared_part_1");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Shared Parts")).toBe(`Shared Parts with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Export Files")).toBe(`Export Files with template info md: 0 (0%)`);
+      // Divided by the templates of all four types, not only reconciliations and account templates
+      expect(loggedTemplateInfoLine("All")).toBe(`All templates with template info md: 3 (75%)`);
+    });
+
+    it("should report 0% for a template type without templates", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Export Files")).toBe(`Export Files with template info md: 0 (0%)`);
+      expect(mockExit).not.toHaveBeenCalled();
+    });
+
+    it("should leave an empty template out of both sides of the percentage", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("reconciliation_texts", "reconciliation_text_empty");
+      fs.writeFileSync(path.join(tempDir, "reconciliation_texts", "reconciliation_text_empty", "main.liquid"), "");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_empty");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (100%)`);
+    });
+
+    it("should count a template whose name holds spaces, an ampersand and brackets", async () => {
+      const handle = "Share capital & contributions (2)";
+      writeTemplate("account_templates", handle);
+      writeTemplateInfo("account_templates", handle);
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+    });
+
+    it("should count only the templates belonging to the workflow", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      // This template has a template_info md file but is NOT part of the workflow
+      writeTemplate("reconciliation_texts", "reconciliation_text_outside");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_outside");
+      writeTemplate("account_templates", "account_1");
+      writeTemplateInfo("account_templates", "account_1");
+      writeTemplate("export_files", "export_1");
+      writeWorkflow("workflow_valid", VALID_WORKFLOW);
+
+      await stats.generateWorkflowOverview("2024-01-01", "workflow_valid");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 0 (0%)`);
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Export Files")).toBe(`Export Files with template info md: 0 (0%)`);
+      expect(loggedTemplateInfoLine("All")).toBe(`All templates with template info md: 1 (33.33%)`);
+    });
+  });
+
   // ─── generateOverview (whole repository) ───────────────────────────────────
 
   describe("generateOverview", () => {
