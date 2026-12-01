@@ -92,13 +92,17 @@ describe("Toolkit", () => {
       });
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       ReconciliationText.read.mockResolvedValue(null);
 
       const result = await toolkit.publishReconciliationById(mockType, mockEnvId, mockReconciliationId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -187,13 +191,17 @@ describe("Toolkit", () => {
       expect(result).toBe(false);
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       ExportFile.read.mockResolvedValue(null);
 
       const result = await toolkit.publishExportFileById(mockType, mockEnvId, mockExportFileId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -315,13 +323,17 @@ describe("Toolkit", () => {
       });
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       AccountTemplate.read.mockResolvedValue(null);
 
       const result = await toolkit.publishAccountTemplateById(mockType, mockEnvId, mockAccountTemplateId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -411,13 +423,17 @@ describe("Toolkit", () => {
       expect(result).toBe(false);
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       SharedPart.read.mockResolvedValue(null);
 
       const result = await toolkit.publishSharedPartById(mockType, mockEnvId, mockSharedPartId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -1645,5 +1661,22 @@ describe("Toolkit", () => {
       expect(consola.warn).toHaveBeenCalledWith(`Firm 100 not found.`);
       expect(result).toBe(false);
     });
+  });
+
+  describe("publish*ById exit codes", () => {
+    it.each(["publishReconciliationById", "publishExportFileById", "publishAccountTemplateById", "publishSharedPartById"])(
+      "%s fails the run when no local template has the ID",
+      async (fn) => {
+        const originalExitCode = process.exitCode;
+        process.exitCode = undefined;
+        fsUtils.findHandleByID.mockReturnValue(undefined);
+
+        const result = await toolkit[fn]("firm", "1001", 123, "msg");
+
+        expect(result).toBe(false);
+        expect(process.exitCode).toBe(1);
+        process.exitCode = originalExitCode;
+      }
+    );
   });
 });

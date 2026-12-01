@@ -259,5 +259,39 @@ describe("Batch update error summaries", () => {
       expect(result).toBe(false);
       expect(deferred).toEqual([expected]);
     });
+
+    it.each([
+      ["publishReconciliationByHandle", () => ReconciliationText],
+      ["publishExportFileByName", () => ExportFile],
+      ["publishAccountTemplateByName", () => AccountTemplate],
+      ["publishSharedPartByName", () => SharedPart],
+    ])("%s fails a single update that read() skipped, so a caller doesn't read it as pushed", async (fn, templateClass) => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ id: { [mockEnvId]: "1" } });
+      templateClass().read.mockResolvedValue(false);
+
+      const result = await toolkit[fn](mockType, mockEnvId, "t1", mockMessage);
+
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
+    });
+
+    it.each(["publishReconciliationByHandle", "publishExportFileByName", "publishAccountTemplateByName", "publishSharedPartByName"])(
+      "%s fails a single update without an ID",
+      async (fn) => {
+        const originalExitCode = process.exitCode;
+        process.exitCode = undefined;
+        fsUtils.configExists.mockReturnValue(false);
+
+        const result = await toolkit[fn](mockType, mockEnvId, "t1", mockMessage);
+
+        expect(result).toBe(false);
+        expect(process.exitCode).toBe(1);
+        process.exitCode = originalExitCode;
+      }
+    );
   });
 });
