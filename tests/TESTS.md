@@ -762,8 +762,6 @@ Source: `lib/utils/errorUtils.js`
 | `apiUnavailable` | names the host of a plain request instead of blaming the Silverfin API | Verifies that a request without a `baseURL` (e.g. a presigned download) is attributed to its host. |
 | `apiUnavailable` | keeps the Silverfin API wording for a request with a baseURL | Verifies that requests through the API instances still say "The Silverfin API". |
 | `apiUnavailable` | suggests --verbose only when it is off | Verifies that the `--verbose` hint is printed at the default level and left out at debug level. |
-| `printableError` | gives the readable line for an outage | Verifies that a 5xx is turned into the short message for loops that carry on. |
-| `printableError` | gives back any other error itself | Verifies that an unexpected error is returned unchanged, so its stack is still logged. |
 
 ---
 

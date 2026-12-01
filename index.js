@@ -79,7 +79,7 @@ async function fetchAllReconciliations(type, envId, page = 1) {
 
       if (saved) consola.success(`Reconciliation "${template.handle}" imported from ${type} ${envId}`);
     } catch (error) {
-      consola.error(errorUtils.printableError(error));
+      consola.error(error);
     }
   }
 
@@ -111,7 +111,7 @@ async function fetchExistingReconciliations(type, envId) {
         await fetchReconciliationById(type, envId, templateId);
       }
     } catch (error) {
-      consola.error(errorUtils.printableError(error));
+      consola.error(error);
     }
   }
 }
@@ -822,7 +822,7 @@ async function fetchAllSharedParts(type, envId, page = 1) {
     try {
       await fetchSharedPartById(type, envId, sharedPart.id);
     } catch (error) {
-      consola.error(errorUtils.printableError(error));
+      consola.error(error);
     }
   }
 
@@ -852,7 +852,7 @@ async function fetchExistingSharedParts(type, envId) {
         await fetchSharedPartById(type, envId, templateId);
       }
     } catch (error) {
-      consola.error(errorUtils.printableError(error));
+      consola.error(error);
     }
   }
 }
