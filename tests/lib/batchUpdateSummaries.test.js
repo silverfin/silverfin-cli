@@ -97,7 +97,11 @@ describe("Batch update error summaries", () => {
       [{ error: "Not allowed to add range for mapping list 12" }, ["Not allowed to add range for mapping list 12"]],
       [{ errors: { name_nl: ["can't be blank"] } }, ["name_nl: can't be blank"]],
       ["plain text", ["plain text"]],
+      [{ errors: { name_nl: ["can't be blank"] }, message: "Validation failed" }, ["name_nl: can't be blank"]],
+      [{ error: ["is invalid"], status: 422 }, ["is invalid"]],
       [{}, ["no details were returned"]],
+      [{ errors: [] }, ["no details were returned"]],
+      [{ name_nl: [] }, ["no details were returned"]],
       [undefined, ["no details were returned"]],
     ])("formats %j", (data, expected) => {
       expect(errorUtils.validationErrorLines(data)).toEqual(expected);
