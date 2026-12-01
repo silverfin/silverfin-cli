@@ -86,7 +86,8 @@ describe("Batch update error summaries", () => {
 
     it("prints a line for an unknown kind, so the count and the lines match", () => {
       errorUtils.printSharedPartBatchErrorSummary([
-        { kind: "validation_failed", name: "sp1", message: "name: can't be blank" },
+        // A made-up kind: validation_failed is a known kind once #291 is merged in
+        { kind: "not_a_real_kind", name: "sp1", message: "name: can't be blank" },
         { kind: "something_new", name: "sp2" },
       ]);
       expect(consola.error).toHaveBeenCalledWith("Shared part update finished with 2 error(s):");
