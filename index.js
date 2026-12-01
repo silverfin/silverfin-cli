@@ -189,6 +189,7 @@ async function publishReconciliationByHandle(
 
     if (response && response.data && response.data.handle) {
       consola.success(`Reconciliation updated: ${response.data.handle}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
@@ -253,6 +254,7 @@ async function publishReconciliationById(type, envId, reconciliationId, message 
 
     if (response && response.data && response.data.handle) {
       consola.success(`Reconciliation updated: ${response.data.handle} (ID: ${reconciliationId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Reconciliation update failed for ID: ${reconciliationId} in ${type} ${envId}`);

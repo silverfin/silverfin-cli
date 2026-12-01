@@ -355,9 +355,11 @@ Source: `index.js` → `lib/templates/reconciliationText.js`
 | Function | Test | Description |
 |---|---|---|
 | `publishReconciliationByHandle` | should update reconciliation when config and id exist | Verifies the update API is called with the correct ID derived from `config.json` and a success message is logged. |
+| `publishReconciliationByHandle` | should warn about Dutch disabled when the response omits name_nl | Verifies the update still counts as a success and the Dutch-disabled warning is logged when the response has no `name_nl` (#232). |
 | `publishReconciliationByHandle` | should return false when config file does not exist | Verifies the update API is not called and `false` is returned when there is no local config. |
 | `publishReconciliationByHandle` | should return false when config has no matching firm id | Verifies the update API is not called and `false` is returned when the config lacks an entry for the requested firm. |
 | `publishReconciliationById` | should update reconciliation when matching handle found by ID | Verifies the update API is called with the correct ID and a success message is logged when a local template is resolved from the given ID. |
+| `publishReconciliationById` | should warn about Dutch disabled by id when the response omits name_nl | Verifies the update by ID still counts as a success and the Dutch-disabled warning is logged when the response has no `name_nl` (#232). |
 | `publishReconciliationById` | should return false when no local template has the given id | Verifies that when no local template matches the ID an error is logged and `false` is returned. |
 
 ---
