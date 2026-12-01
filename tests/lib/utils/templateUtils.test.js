@@ -275,5 +275,9 @@ describe("templateUtils", () => {
       expect(consola.warn).toHaveBeenCalled();
     });
 
+    it("should name a reconciliation by its handle when it warns", () => {
+      templateUtils.missingNameNL({ handle: "dividend", name_en: "Dividends" });
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining('Template name_nl is missing "dividend". Skipping. NL must be enabled'));
+    });
   });
 });
