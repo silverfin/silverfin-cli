@@ -367,11 +367,26 @@ describe("import-reconciliation", () => {
         await toolkit.fetchReconciliationById("firm", "1001", "12345");
 
         expect(SF.readReconciliationTextById).toHaveBeenCalledWith("firm", "1001", "12345");
-        expect(consola.error).toHaveBeenCalledWith(new Error("API Error"));
+        expect(consola.error).toHaveBeenCalledWith("API Error");
         expect(process.exit).toHaveBeenCalledWith(1);
 
         // Ensure no files were created
         expect(fs.existsSync(path.join(tempDir, "reconciliation_texts"))).toBe(false);
+      });
+
+      it("should report a 503 without the stack trace or a bug-report request", async () => {
+        const error = new Error("Request failed with status code 503");
+        Object.assign(error, { isAxiosError: true, config: { headers: { "X-Firm-ID": "1001" } }, response: { status: 503, statusText: "Service Unavailable" } });
+        SF.readReconciliationTextById.mockRejectedValue(error);
+        const stderrSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+        await toolkit.fetchReconciliationById("firm", "1001", "12345");
+
+        expect(consola.error).toHaveBeenCalledWith("The Silverfin API returned a server error 503 (Service Unavailable) for firm 1001.");
+        expect(consola.error).not.toHaveBeenCalledWith(error);
+        expect(stderrSpy.mock.calls.flat().join("\n")).not.toContain("Please open an issue");
+        expect(process.exit).toHaveBeenCalledWith(1);
+        stderrSpy.mockRestore();
       });
     });
   });

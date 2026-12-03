@@ -290,7 +290,8 @@ Source: `index.js` → `lib/templates/reconciliationText.js`
 | `fetchReconciliationById` | should import reconciliation and create necessary files (partner, new) | Verifies that when importing from a partner environment the ID is stored under `partner_id` instead of `id` in `config.json`. |
 | `fetchReconciliationById` | should import the reconciliation and update necessary files (partner, existing) | Verifies that an existing partner reconciliation is updated and the `partner_id` mapping is preserved correctly. |
 | `fetchReconciliationById` | should handle reconciliation not found by ID | Verifies that when the API returns no data an error message is logged and `process.exit(1)` is called without creating any files. |
-| `fetchReconciliationById` | should handle API error when fetching by ID | Verifies that an API rejection is caught, an error is logged, and `process.exit(1)` is called without creating any files. |
+| `fetchReconciliationById` | should handle API error when fetching by ID | Verifies that an API rejection is caught, its message is logged through `errorHandler`, and `process.exit(1)` is called without creating any files. |
+| `fetchReconciliationById` | should report a 503 without the stack trace or a bug-report request | Verifies that an outage during an import goes through `errorHandler`: the short message names the firm, no "Please open an issue", exit 1 (#288). |
 | `fetchReconciliationByHandle` | should find reconciliation by handle remotely when not local | Verifies that when no local config exists the handle is looked up remotely and the reconciliation is then fetched by its resolved ID. |
 
 ---
@@ -435,7 +436,9 @@ Source: `lib/api/sfApi.js`
 | `findReconciliationTextByHandle` | should return null when list is empty (not found) | Verifies that when the list is empty `null` is returned. |
 | `findReconciliationTextByHandle` | should skip partner templates (marketplace_template_id is not null) | Verifies that templates with a non-null `marketplace_template_id` are not returned even when the handle matches. |
 | `updateReconciliationText` | should POST to update reconciliation and return response | Verifies that a POST to `reconciliations/:id` returns the updated reconciliation. |
-| `updateReconciliationText` | should call responseErrorHandler on 422 error | Verifies that a 422 response invokes `responseErrorHandler`. |
+| `updateReconciliationText` | should return the 422 response instead of exiting so the caller can name the template | Verifies that a 422 bypasses `responseErrorHandler` (which exits) and the error response, with its field errors, is returned. |
+| `updateReconciliationText` | should still return undefined for a 404, as responseErrorHandler does | Verifies that a non-422 failure keeps the `responseErrorHandler` behaviour. |
+| `updateSharedPart` / `updateExportFile` / `updateAccountTemplate` | should return the 422 response instead of exiting | Verifies that the other three update calls return a 422 response rather than exiting. |
 | `readSharedParts` | should GET shared_parts list and return response | Verifies that a GET to `shared_parts` returns the full list response. |
 | `readSharedPartById` | should GET shared part by id and return response | Verifies that a GET to `shared_parts/:id` returns the expected shared part object. |
 | `findSharedPartByName` | should find shared part by name | Verifies that the matching shared part is returned when its name is found in the list. |
@@ -708,6 +711,9 @@ Source: `lib/utils/apiUtils.js`
 | `responseErrorHandler` | should log error and call process.exit for 403 response (then rethrows since exit is mocked) | Verifies that a 403 logs an error, calls `process.exit(1)`, and then rethrows. |
 | `responseErrorHandler` | should name the %s a 403 was returned for | Verifies that the 403 message names the firm (`X-Firm-ID` header) or partner (`partner_id` param) of the request. |
 | `responseErrorHandler` | should rethrow error when there is no response property (unhandled error) | Verifies that errors without an HTTP response (e.g. network errors) are rethrown without exiting. |
+| `validationErrorHandler` | should return the 422 response without logging an error or exiting | Verifies that a 422 is returned to the caller unlogged and the process keeps running. |
+| `validationErrorHandler` | should hand any other status to responseErrorHandler | Verifies that a 404 is logged and returns `undefined`, as `responseErrorHandler` does. |
+| `validationErrorHandler` | should rethrow a network error | Verifies that an error without an HTTP response is rethrown. |
 | `checkAuthorizePartners` | should call firmCredentials.getPartnerCredentials and return its result | Verifies that `checkAuthorizePartners` delegates to `firmCredentials.getPartnerCredentials` and returns its result. |
 
 ---
@@ -757,9 +763,16 @@ Source: `lib/utils/errorUtils.js`
 | `apiUnavailable` | reports the network error code %p and points at the connection | Verifies that `ENOTFOUND`, `ECONNRESET`, `ECONNABORTED` and `ERR_NETWORK` are named with the firm and a hint to check the connection, VPN or proxy, exiting 1. |
 | `apiUnavailable` | keeps the stack trace for --verbose, and never the error itself | Verifies that only `error.stack` goes to debug output, so the access token in the request config is never logged. |
 | `apiUnavailable` | prints no stack trace without --verbose | Verifies that nothing is written to stderr outside consola. |
+| `apiUnavailable` | reports a 429 as temporary, without asking for a bug report | Verifies that a rate-limited request gets the short "rate limited" line and a wait-and-retry hint, exits 1 and prints no bug-report block or stack, on imports and updates alike. |
 | `apiUnavailable` | leaves an unhandled 4xx alone | Verifies that a 409 is still reported as a CLI bug. |
 | `apiUnavailable` | leaves an error that is not from axios alone | Verifies that a non-axios `ECONNRESET` is not mistaken for an API failure. |
 | `apiUnavailable` | is checked by uncaughtErrors | Verifies that an unhandled rejection reaching `uncaughtErrors` directly gets the same short message. |
+| `uncaughtErrors` | prints %s instead of exiting silently, exit 1 | Verifies that a thrown string, an object with a `message`, a plain object and `undefined`, none of which has a stack, are printed before the exit. |
+| `uncaughtErrors` | reaches it through errorHandler, as the import catch sites do | Verifies that a thrown string passed to `errorHandler` is printed, not swallowed. |
+| `apiUnavailable` | leaves a request that was never sent alone | Verifies that an axios error without `error.request` (bad URL, unsupported protocol, cancelled call) is still reported as a CLI bug, not as a network problem. |
+| `apiUnavailable` | names the host of a plain request instead of blaming the Silverfin API | Verifies that a request without a `baseURL` (e.g. a presigned download) is attributed to its host. |
+| `apiUnavailable` | keeps the Silverfin API wording for a request with a baseURL | Verifies that requests through the API instances still say "The Silverfin API". |
+| `apiUnavailable` | suggests --verbose only when it is off | Verifies that the `--verbose` hint is printed at the default level and left out at debug level. |
 
 ---
 

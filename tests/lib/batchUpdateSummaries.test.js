@@ -74,6 +74,34 @@ describe("Batch update error summaries", () => {
       expect(consola.error).toHaveBeenCalledWith("Shared part sp1: Something broke");
     });
 
+    it.each([
+      ["printReconciliationBatchErrorSummary", "handle", "Reconciliation"],
+      ["printExportFileBatchErrorSummary", "name", "Export file"],
+      ["printSharedPartBatchErrorSummary", "name", "Shared part"],
+      ["printAccountTemplateBatchErrorSummary", "name", "Account template"],
+    ])("%s shows the readable wording for a deferred outage instead of the raw axios text", (fn, key, label) => {
+      const outage = Object.assign(new Error("Request failed with status code 503"), {
+        isAxiosError: true,
+        config: { headers: { "X-Firm-ID": 542 } },
+        response: { status: 503, statusText: "Service Unavailable" },
+      });
+      const reset = Object.assign(new Error("socket hang up"), { isAxiosError: true, code: "ECONNRESET", request: {}, config: {} });
+
+      errorUtils[fn]([
+        { kind: "exception", [key]: "t1", message: outage.message, rawError: outage },
+        { kind: "exception", [key]: "t2", message: reset.message, rawError: reset },
+      ]);
+
+      expect(consola.error).toHaveBeenCalledWith(`${label} t1: The Silverfin API returned a server error 503 (Service Unavailable) for firm 542.`);
+      expect(consola.error).toHaveBeenCalledWith(`${label} t2: The Silverfin API could not be reached: ECONNRESET.`);
+    });
+
+    it("keeps a deferred exception's own message when it is not an outage", () => {
+      const enoent = Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
+      errorUtils.printSharedPartBatchErrorSummary([{ kind: "exception", name: "sp1", message: "The path x was not found", rawError: enoent }]);
+      expect(consola.error).toHaveBeenCalledWith("Shared part sp1: The path x was not found");
+    });
+
     it("printSharedPartBatchErrorSummary prints deduped get-shared-part-id hint for missing_id", () => {
       errorUtils.printSharedPartBatchErrorSummary([{ kind: "missing_id", name: "sp1" }]);
       expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("get-shared-part-id --all"));
@@ -143,7 +171,48 @@ describe("Batch update error summaries", () => {
     });
   });
 
+  describe("errorUtils.validationErrorLines", () => {
+    it.each([
+      [{ name_nl: ["can't be blank"], handle: ["is taken", "is invalid"] }, ["name_nl: can't be blank", "handle: is taken", "handle: is invalid"]],
+      [{ errors: ["Validation failed"] }, ["Validation failed"]],
+      [{ error: "Not allowed to add range for mapping list 12" }, ["Not allowed to add range for mapping list 12"]],
+      [{ errors: { name_nl: ["can't be blank"] } }, ["name_nl: can't be blank"]],
+      ["plain text", ["plain text"]],
+      [{ errors: { name_nl: ["can't be blank"] }, message: "Validation failed" }, ["name_nl: can't be blank"]],
+      [{ error: ["is invalid"], status: 422 }, ["is invalid"]],
+      [{ error: "Not allowed to add range for mapping list 12", status: 422 }, ["Not allowed to add range for mapping list 12"]],
+      [{ errors: {}, error: "Not allowed" }, ["Not allowed"]],
+      [{ errors: [], name_nl: ["can't be blank"] }, ["name_nl: can't be blank"]],
+      [{ errors: [], error: "" }, ["no details were returned"]],
+      [{}, ["no details were returned"]],
+      [{ errors: [] }, ["no details were returned"]],
+      [{ name_nl: [] }, ["no details were returned"]],
+      [undefined, ["no details were returned"]],
+    ])("formats %j", (data, expected) => {
+      expect(errorUtils.validationErrorLines(data)).toEqual(expected);
+    });
+  });
+
   describe("publishAllReconciliations", () => {
+    it("carries on past a 422 and lists its field errors in the summary", async () => {
+      fsUtils.getAllTemplatesOfAType.mockReturnValue(["invalid", "after"]);
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ id: { [mockEnvId]: "999" } });
+      ReconciliationText.read.mockResolvedValue({ handle: "x", text: "x", text_parts: [] });
+      SF.updateReconciliationText
+        .mockResolvedValueOnce({ status: 422, data: { name_nl: ["can't be blank"] } })
+        .mockResolvedValueOnce({ status: 201, data: { handle: "after" } });
+
+      await toolkit.publishAllReconciliations(mockType, mockEnvId, mockMessage);
+
+      expect(SF.updateReconciliationText).toHaveBeenCalledTimes(2);
+      expect(consola.success).toHaveBeenCalledWith("Reconciliation updated: after");
+      expect(consola.error).toHaveBeenCalledWith("Reconciliation update finished with 1 error(s):");
+      expect(consola.error).toHaveBeenCalledWith("Reconciliation invalid: update rejected by the API (422):");
+      expect(consola.error).toHaveBeenCalledWith("  - name_nl: can't be blank");
+      expect(process.exitCode).toBe(1);
+    });
+
     it("defers missing-id errors to summary and sets exitCode", async () => {
       fsUtils.getAllTemplatesOfAType.mockReturnValue(["good", "bad"]);
       fsUtils.configExists.mockReturnValue(true);
@@ -229,6 +298,37 @@ describe("Batch update error summaries", () => {
 
       expect(consola.success).toHaveBeenCalledWith("Account template updated: ok_at");
       expect(consola.error).toHaveBeenCalledWith("Account template update finished with 1 error(s):");
+      expect(process.exitCode).toBe(1);
+    });
+  });
+
+  describe("single template update rejected with a 422", () => {
+    it("publishSharedPartByName names the template, lists the errors and sets exitCode", async () => {
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ id: { [mockEnvId]: "1" } });
+      SharedPart.read.mockResolvedValue({ name: "sp_invalid", text: "x" });
+      // name is truthy in the 422 body: must not be read as a success
+      SF.updateSharedPart.mockResolvedValue({ status: 422, data: { name: ["can't be blank"] } });
+
+      const result = await toolkit.publishSharedPartByName(mockType, mockEnvId, "sp_invalid", mockMessage);
+
+      expect(result).toBe(false);
+      expect(consola.success).not.toHaveBeenCalled();
+      expect(consola.error).toHaveBeenCalledWith("Shared part sp_invalid: update rejected by the API (422):");
+      expect(consola.error).toHaveBeenCalledWith("  - name: can't be blank");
+      expect(process.exitCode).toBe(1);
+    });
+
+    it("publishExportFileById names the template by its local folder", async () => {
+      fsUtils.findHandleByID.mockReturnValue("exp_invalid");
+      ExportFile.read.mockResolvedValue({ name_nl: "exp_invalid", text: "x" });
+      SF.updateExportFile.mockResolvedValue({ status: 422, data: { name_nl: ["can't be blank"] } });
+
+      const result = await toolkit.publishExportFileById(mockType, mockEnvId, "42", mockMessage);
+
+      expect(result).toBe(false);
+      expect(consola.success).not.toHaveBeenCalled();
+      expect(consola.error).toHaveBeenCalledWith("Export file exp_invalid (ID: 42): update rejected by the API (422):");
       expect(process.exitCode).toBe(1);
     });
   });

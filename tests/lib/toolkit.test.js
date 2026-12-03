@@ -503,7 +503,9 @@ describe("Toolkit", () => {
       SF.readReconciliationTextById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchReconciliationById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchReconciliationById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -555,7 +557,9 @@ describe("Toolkit", () => {
       SF.findReconciliationTextByHandle.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchReconciliationByHandle(mockType, mockEnvId, mockHandle)).rejects.toThrow("exit");
+      await toolkit.fetchReconciliationByHandle(mockType, mockEnvId, mockHandle);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -740,7 +744,9 @@ describe("Toolkit", () => {
       SF.readExportFileById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchExportFileById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchExportFileById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -851,7 +857,9 @@ describe("Toolkit", () => {
       SF.readAccountTemplateById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchAccountTemplateById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchAccountTemplateById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -1051,7 +1059,9 @@ describe("Toolkit", () => {
       SF.readSharedPartById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchSharedPartById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchSharedPartById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
