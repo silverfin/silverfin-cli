@@ -1,12 +1,25 @@
 const SF = require("./lib/api/sfApi");
 const fsUtils = require("./lib/utils/fsUtils");
 const errorUtils = require("./lib/utils/errorUtils");
+const templateUtils = require("./lib/utils/templateUtils");
 const { ReconciliationText } = require("./lib/templates/reconciliationText");
 const { SharedPart } = require("./lib/templates/sharedPart");
 const { firmCredentials } = require("./lib/api/firmCredentials");
 const { ExportFile } = require("./lib/templates/exportFile");
 const { AccountTemplate } = require("./lib/templates/accountTemplate");
 const { consola } = require("consola");
+
+// Whether a create/update was accepted. Judge on the HTTP status, never on a field of
+// the body: a firm with Dutch disabled saves the change but leaves `name_nl` out of
+// the response (#232). The API error handlers return undefined for a handled 400/404.
+function isSuccessfulResponse(response) {
+  return Boolean(response?.status >= 200 && response.status < 300);
+}
+
+// A saved create or update whose response leaves name_nl out comes from a firm or partner with Dutch disabled (#232)
+function warnIfDutchDisabled(response, type, envId) {
+  if (!response?.data?.name_nl) errorUtils.dutchDisabledAfterUpdate(type, envId);
+}
 
 async function fetchReconciliationById(type, envId, id) {
   try {
@@ -183,6 +196,7 @@ async function publishReconciliationByHandle(
 
     if (response && response.data && response.data.handle) {
       consola.success(`Reconciliation updated: ${response.data.handle}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
@@ -252,6 +266,7 @@ async function publishReconciliationById(type, envId, reconciliationId, message 
 
     if (response && response.data && response.data.handle) {
       consola.success(`Reconciliation updated: ${response.data.handle} (ID: ${reconciliationId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Reconciliation update failed for ID: ${reconciliationId} in ${type} ${envId}`);
@@ -291,6 +306,7 @@ async function newReconciliation(type, envId, handle) {
     if (response && response.status == 201) {
       ReconciliationText.updateTemplateId(type, envId, handle, response.data.id);
       consola.success(`Reconciliation "${handle}" created on ${type} ${envId}`);
+      warnIfDutchDisabled(response, type, envId);
     }
   } catch (error) {
     errorUtils.errorHandler(error);
@@ -308,6 +324,11 @@ async function fetchExportFileByName(type, envId, name) {
   try {
     const template = await SF.findExportFileByName(type, envId, name);
 
+    if (template?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Export file "${name}"`, type, envId);
+      process.exit(1);
+      return;
+    }
     if (!template) {
       consola.error(`Export file "${name}" wasn't found in ${type} ${envId}`);
       process.exit(1);
@@ -450,8 +471,9 @@ async function publishExportFileByName(
       return errorUtils.templateUpdateRejected(`Export file ${name}`, response.data);
     }
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Export file updated: ${response.data.name_nl}`);
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Export file updated: ${name}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
@@ -518,8 +540,9 @@ async function publishExportFileById(type, envId, exportFileId, message = "Updat
       return errorUtils.templateUpdateRejected(`Export file ${matchingHandle} (ID: ${exportFileId})`, response.data);
     }
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Export file updated: ${response.data.name_nl} (ID: ${exportFileId})`);
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Export file updated: ${matchingHandle} (ID: ${exportFileId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Export file update failed for ID: ${exportFileId} in ${type} ${envId}`);
@@ -546,6 +569,11 @@ async function publishAllExportFiles(type, envId, message = "updated through the
 async function newExportFile(type, envId, name) {
   try {
     const existingTemplate = await SF.findExportFileByName(type, envId, name);
+    // Without name_nl the "already exists" check can't see the template, so creating would duplicate it
+    if (existingTemplate?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Export file "${name}"`, type, envId);
+      return;
+    }
     if (existingTemplate) {
       consola.warn(`Export file "${name}" already exists on ${type} ${envId}. Skipping its creation`);
       return;
@@ -558,6 +586,7 @@ async function newExportFile(type, envId, name) {
     if (response && response.status == 201 && response.data) {
       ExportFile.updateTemplateId(type, envId, name, response.data.id);
       consola.success(`Export file "${name}" created on ${type} ${envId}`);
+      warnIfDutchDisabled(response, type, envId);
     } else {
       consola.error(`Export file creation failed: ${name}`);
       process.exitCode = 1;
@@ -578,6 +607,11 @@ async function fetchAccountTemplateByName(type, envId, name) {
   try {
     const template = await SF.findAccountTemplateByName(type, envId, name);
 
+    if (template?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Account template "${name}"`, type, envId);
+      process.exit(1);
+      return;
+    }
     if (!template) {
       consola.error(`Account template "${name}" wasn't found in ${type} ${envId}`);
       process.exit(1);
@@ -718,8 +752,9 @@ async function publishAccountTemplateByName(
       return errorUtils.templateUpdateRejected(`Account template ${name}`, response.data);
     }
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Account template updated: ${response.data.name_nl}`);
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Account template updated: ${name}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
@@ -792,8 +827,9 @@ async function publishAccountTemplateById(type, envId, accountTemplateId, messag
       return errorUtils.templateUpdateRejected(`Account template ${matchingHandle} (ID: ${accountTemplateId})`, response.data);
     }
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Account template updated: ${response.data.name_nl} (ID: ${accountTemplateId})`);
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Account template updated: ${matchingHandle} (ID: ${accountTemplateId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Account template update failed for ID: ${accountTemplateId} in ${type} ${envId}`);
@@ -821,6 +857,11 @@ async function newAccountTemplate(type, envId, name) {
   try {
     const existingTemplate = await SF.findAccountTemplateByName(type, envId, name);
 
+    // Without name_nl the "already exists" check can't see the template, so creating would duplicate it
+    if (existingTemplate?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Account template "${name}"`, type, envId);
+      return;
+    }
     if (existingTemplate) {
       consola.warn(`Account template "${name}" already exists on ${type} ${envId}. Skipping its creation`);
       return;
@@ -841,6 +882,7 @@ async function newAccountTemplate(type, envId, name) {
     if (response && response.status == 201 && response.data) {
       AccountTemplate.updateTemplateId(type, envId, name, response.data.id);
       consola.success(`Account template "${name}" created on ${type} ${envId}.`);
+      warnIfDutchDisabled(response, type, envId);
     } else {
       consola.error(`Account template creation failed: ${name}`);
       process.exitCode = 1;
@@ -1385,6 +1427,10 @@ async function getTemplateId(type, envId, templateType, handle) {
     case "accountTemplate":
       templateText = await SF.findAccountTemplateByName(type, envId, handle);
       break;
+  }
+
+  if (templateText?.dutchDisabled) {
+    return errorUtils.dutchDisabled(`${templateUtils.TEMPLATE_TYPE_NAMES[templateType]} ${handle}`, type, envId);
   }
 
   if (!templateText) {

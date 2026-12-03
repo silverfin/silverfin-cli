@@ -94,5 +94,15 @@ describe("import-export-file", () => {
       expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("wasn't found"));
       expect(process.exit).toHaveBeenCalledWith(1);
     });
+
+    it("should show the enable-Dutch message and exit when Dutch is disabled", async () => {
+      SF.findExportFileByName.mockResolvedValue({ dutchDisabled: true });
+
+      await toolkit.fetchExportFileByName("firm", "1001", "export_1");
+
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining('Export file "export_1": firm 1001 has Dutch disabled'));
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(consola.success).not.toHaveBeenCalled();
+    });
   });
 });

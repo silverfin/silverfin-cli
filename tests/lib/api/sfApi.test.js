@@ -362,6 +362,49 @@ describe("sfApi", () => {
 
       expect(result).toBeNull();
     });
+
+    it("should not match a locale name when the export file has a different name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_nl: "dutch_name", name_en: "wanted" }]);
+      axiosMock.onGet("export_files").replyOnce(200, []);
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
+    });
+
+    it("should report Dutch disabled when the firm returns an entry without name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 54294, name_en: "ZZ CLI 232 throwaway" }]);
+
+      const result = await SF.findExportFileByName("firm", 100, "ZZ CLI 232 throwaway");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should report Dutch disabled for a blank name_nl too", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_nl: "", name_en: "wanted" }]);
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should find the export file when another entry on the page has a blank name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "wanted" }]);
+      axiosMock.onGet("export_files/2").reply(200, { id: 2, name_nl: "wanted" });
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ id: 2, name_nl: "wanted" });
+    });
+
+    it("should not report Dutch disabled when some entries on the page have a name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "dutch_name" }]);
+      axiosMock.onGet("export_files").replyOnce(200, []);
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
+    });
   });
 
   // ─── Account Templates ────────────────────────────────────────────────────
@@ -421,6 +464,49 @@ describe("sfApi", () => {
       axiosMock.onGet("account_templates").reply(200, []);
 
       const result = await SF.findAccountTemplateByName("firm", 100, "nonexistent");
+
+      expect(result).toBeNull();
+    });
+
+    it("should not match a locale name when the account template has a different name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_nl: "dutch_name", name_en: "wanted" }]);
+      axiosMock.onGet("account_templates").replyOnce(200, []);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
+    });
+
+    it("should report Dutch disabled when the firm returns an entry without name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 54294, name_en: "ZZ CLI 232 throwaway" }]);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "ZZ CLI 232 throwaway");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should report Dutch disabled for a blank name_nl too", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_nl: "", name_en: "wanted" }]);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should find the account template when another entry on the page has a blank name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "wanted" }]);
+      axiosMock.onGet("account_templates/2").reply(200, { id: 2, name_nl: "wanted" });
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ id: 2, name_nl: "wanted" });
+    });
+
+    it("should not report Dutch disabled when some entries on the page have a name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "dutch_name" }]);
+      axiosMock.onGet("account_templates").replyOnce(200, []);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
 
       expect(result).toBeNull();
     });

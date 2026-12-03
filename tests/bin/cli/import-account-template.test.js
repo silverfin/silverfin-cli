@@ -83,5 +83,15 @@ describe("import-account-template", () => {
       expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("wasn't found"));
       expect(process.exit).toHaveBeenCalledWith(1);
     });
+
+    it("should show the enable-Dutch message and exit when Dutch is disabled", async () => {
+      SF.findAccountTemplateByName.mockResolvedValue({ dutchDisabled: true });
+
+      await toolkit.fetchAccountTemplateByName("firm", "1001", "account_1");
+
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining('Account template "account_1": firm 1001 has Dutch disabled'));
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(consola.success).not.toHaveBeenCalled();
+    });
   });
 });

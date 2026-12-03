@@ -247,12 +247,23 @@ describe("templateUtils", () => {
 
   describe("missingNameNL", () => {
     const consola = require("consola");
+    let originalExitCode;
+
+    beforeEach(() => {
+      originalExitCode = process.exitCode;
+      process.exitCode = undefined;
+    });
+
+    afterEach(() => {
+      process.exitCode = originalExitCode;
+    });
 
     it("should return false when template has name_nl", () => {
       const template = { name_nl: "Valid NL Name" };
       const result = templateUtils.missingNameNL(template);
       expect(result).toBe(false);
       expect(consola.warn).not.toHaveBeenCalled();
+      expect(process.exitCode).toBeUndefined();
     });
 
     it("should return true and warn when name_nl is missing but name_en is present", () => {
@@ -260,6 +271,11 @@ describe("templateUtils", () => {
       const result = templateUtils.missingNameNL(template);
       expect(result).toBe(true);
       expect(consola.warn).toHaveBeenCalled();
+    });
+
+    it("should set exit code 1 when it skips, so a skipped import does not exit 0", () => {
+      templateUtils.missingNameNL({ handle: "dividend", name_en: "Dividends" });
+      expect(process.exitCode).toBe(1);
     });
 
     it("should return true and warn when all names are missing", () => {
@@ -273,6 +289,11 @@ describe("templateUtils", () => {
       const result = templateUtils.missingNameNL({});
       expect(result).toBe(true);
       expect(consola.warn).toHaveBeenCalled();
+    });
+
+    it("should name a reconciliation by its handle when it warns", () => {
+      templateUtils.missingNameNL({ handle: "dividend", name_en: "Dividends" });
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining('Template name_nl is missing "dividend". Skipping. NL must be enabled'));
     });
   });
 });
