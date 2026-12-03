@@ -103,6 +103,22 @@ describe("Batch update error summaries", () => {
       expect(consola.log).toHaveBeenCalledWith(expect.stringContaining(command));
     });
 
+    it("printSharedPartBatchErrorSummary sends the hint to the partner the updates went to", () => {
+      errorUtils.printSharedPartBatchErrorSummary([{ kind: "missing_id", name: "sp1" }], "partner", "77");
+      expect(consola.log).toHaveBeenCalledWith(
+        "Try running: silverfin get-shared-part-id --all --partner 77 (or silverfin get-shared-part-id --shared-part <name> --partner 77 for one template)"
+      );
+    });
+
+    it("publishExportFileByName on a partner prints a hint that targets that partner", async () => {
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ partner_id: {} });
+
+      await toolkit.publishExportFileByName("partner", "77", "exp1", mockMessage);
+
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining('silverfin get-export-file-id --name "exp1" --partner 77'));
+    });
+
     it("printAccountTemplateBatchErrorSummary lists a skipped template without the missing-id hint", () => {
       errorUtils.printAccountTemplateBatchErrorSummary([{ kind: "skipped", name: "at1" }]);
       expect(consola.error).toHaveBeenCalledWith("Account template update finished with 1 error(s):");

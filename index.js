@@ -108,7 +108,7 @@ async function fetchExistingReconciliations(type, envId) {
       const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
       if (!templateId) {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
       } else {
         await fetchReconciliationById(type, envId, templateId);
       }
@@ -134,7 +134,7 @@ async function publishReconciliationByHandle(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", handle });
       } else {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -148,7 +148,7 @@ async function publishReconciliationByHandle(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", handle });
       } else {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -259,7 +259,7 @@ async function publishAllReconciliations(type, envId, message = "updated through
     if (!handle) continue;
     await publishReconciliationByHandle(type, envId, handle, message, deferredErrors);
   }
-  errorUtils.printReconciliationBatchErrorSummary(deferredErrors);
+  errorUtils.printReconciliationBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -370,7 +370,7 @@ async function fetchExistingExportFiles(type, envId) {
     const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
     if (!templateId) {
-      errorUtils.missingExportFileId(name);
+      errorUtils.missingExportFileId(name, type, envId);
       return false;
     }
 
@@ -394,7 +394,7 @@ async function publishExportFileByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingExportFileId(name);
+        errorUtils.missingExportFileId(name, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -408,7 +408,7 @@ async function publishExportFileByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingExportFileId(name);
+        errorUtils.missingExportFileId(name, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -517,7 +517,7 @@ async function publishAllExportFiles(type, envId, message = "updated through the
     if (!name) continue;
     await publishExportFileByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printExportFileBatchErrorSummary(deferredErrors);
+  errorUtils.printExportFileBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -622,7 +622,7 @@ async function fetchExistingAccountTemplates(type, envId) {
     const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
     if (!templateId) {
-      errorUtils.missingAccountTemplateId(name);
+      errorUtils.missingAccountTemplateId(name, type, envId);
       return false;
     }
 
@@ -646,7 +646,7 @@ async function publishAccountTemplateByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingAccountTemplateId(name);
+        errorUtils.missingAccountTemplateId(name, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -660,7 +660,7 @@ async function publishAccountTemplateByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingAccountTemplateId(name);
+        errorUtils.missingAccountTemplateId(name, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -781,7 +781,7 @@ async function publishAllAccountTemplates(type, envId, message = "updated throug
     if (!name) continue;
     await publishAccountTemplateByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printAccountTemplateBatchErrorSummary(deferredErrors);
+  errorUtils.printAccountTemplateBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -896,7 +896,7 @@ async function fetchExistingSharedParts(type, envId) {
       const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
       if (!templateId) {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
       } else {
         await fetchSharedPartById(type, envId, templateId);
       }
@@ -921,7 +921,7 @@ async function publishSharedPartByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -934,7 +934,7 @@ async function publishSharedPartByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
         // A single update has no summary: fail the run, so a caller doesn't read it as pushed
         process.exitCode = 1;
       }
@@ -1042,7 +1042,7 @@ async function publishAllSharedParts(type, envId, message = "updated through the
     if (!name) continue;
     await publishSharedPartByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printSharedPartBatchErrorSummary(deferredErrors);
+  errorUtils.printSharedPartBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }

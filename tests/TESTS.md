@@ -742,6 +742,8 @@ Source: `lib/utils/errorUtils.js`
 | `missingHandle` | should ask for a valid handle when no command is suggested | Verifies that the user is still told what to do when the caller offers no command. |
 | `missingHandle` | should return false | Verifies that the caller decides what happens next. |
 | `missing*Id` | %s names the %s field and prints the get-…-id hint | Verifies that each template type points at the field its folder is named after (`handle`, `name` or `name_nl`), prints its own `get-…-id` command, and returns `false`. |
+| `missing*Id` | sends both get-…-id commands to the %s the update was sent to | Verifies that the hint appends `--partner <id>` or `--firm <id>` to both commands, so the ID is fetched for the same target the retried update uses. |
+| `missing*Id` | leaves the target out when none is known | Verifies that the hint has no `--firm`/`--partner` option when the caller passes no firm or partner. |
 | `invalidHandleFormat` | should name the handle and the label | Verifies that the rejected handle appears in the message. |
 | `invalidHandleFormat` | should say what a handle cannot contain | Verifies that the message explains why the handle cannot be used as a file name. |
 | `invalidHandleFormat` | should suggest the command which lists the handles available | Verifies that the caller's command is printed as the next step. |
