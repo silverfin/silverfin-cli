@@ -1,3 +1,4 @@
+const fs = require("fs");
 const fsPromises = require("fs").promises;
 const path = require("path");
 const os = require("os");
@@ -67,6 +68,8 @@ describe("update-export-file", () => {
       await toolkit.publishExportFileByName("firm", "1001", "export_1");
       await toolkit.publishExportFileByName("firm", "1001", "export_1");
 
+      expect(SF.updateExportFile).toHaveBeenCalledTimes(2);
+      expect(SF.updateExportFile).toHaveBeenCalledWith("firm", "1001", 2201, expect.objectContaining({ name_nl: "export_1" }));
       expect(consola.success).toHaveBeenCalledTimes(2);
       expect(consola.warn).toHaveBeenCalledTimes(1);
     });
@@ -80,6 +83,9 @@ describe("update-export-file", () => {
       const result = await toolkit.publishExportFileByName("firm", "1001", "export_1");
 
       expect(result).toBe(true);
+      expect(SF.updateExportFile).toHaveBeenCalledWith("firm", "1001", 2201, expect.objectContaining({ name_nl: "export_1" }));
+      const config = JSON.parse(fs.readFileSync(path.join(tempDir, "export_files", "export_1", "config.json"), "utf8"));
+      expect(config.name_nl).toBe("export_1");
       expect(consola.success).toHaveBeenCalledWith("Export file updated: export_1");
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
       expect(consola.error).not.toHaveBeenCalled();
@@ -126,6 +132,9 @@ describe("update-export-file", () => {
       const result = await toolkit.publishExportFileById("firm", "1001", 2201);
 
       expect(result).toBe(true);
+      expect(SF.updateExportFile).toHaveBeenCalledWith("firm", "1001", 2201, expect.objectContaining({ name_nl: "export_1" }));
+      const config = JSON.parse(fs.readFileSync(path.join(tempDir, "export_files", "export_1", "config.json"), "utf8"));
+      expect(config.name_nl).toBe("export_1");
       expect(consola.success).toHaveBeenCalledWith("Export file updated: export_1 (ID: 2201)");
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
     });
