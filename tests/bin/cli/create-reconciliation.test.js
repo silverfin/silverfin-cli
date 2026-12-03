@@ -96,6 +96,7 @@ describe("create-reconciliation", () => {
 
       await toolkit.newReconciliation("firm", "2000", "reconciliation_text_1");
 
+      expect(SF.findReconciliationTextByHandle).toHaveBeenCalledWith("firm", "2000", "reconciliation_text_1");
       expect(SF.createReconciliationText).toHaveBeenCalledWith("firm", "2000", expect.objectContaining({ handle: "reconciliation_text_1" }));
       const config = JSON.parse(fs.readFileSync(path.join(tempDir, "reconciliation_texts", "reconciliation_text_1", "config.json"), "utf8"));
       expect(config.id["2000"]).toBe(99001);
