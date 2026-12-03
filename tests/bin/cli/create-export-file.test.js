@@ -93,6 +93,10 @@ describe("create-export-file", () => {
 
       await toolkit.newExportFile("firm", "2000", "export_1");
 
+      expect(SF.findExportFileByName).toHaveBeenCalledWith("firm", "2000", "export_1");
+      expect(SF.createExportFile).toHaveBeenCalledWith("firm", "2000", expect.objectContaining({ name_nl: "export_1" }));
+      const config = JSON.parse(fs.readFileSync(path.join(tempDir, "export_files", "export_1", "config.json"), "utf8"));
+      expect(config.id["2000"]).toBe(99004);
       expect(consola.success).toHaveBeenCalledWith('Export file "export_1" created on firm 2000');
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 2000 has Dutch disabled. The change was saved"));
     });
@@ -103,10 +107,14 @@ describe("create-export-file", () => {
       const originalExitCode = process.exitCode;
 
       SF.findExportFileByName.mockResolvedValue({ dutchDisabled: true });
+      const configPath = path.join(tempDir, "export_files", "export_1", "config.json");
+      const configBefore = fs.readFileSync(configPath, "utf8");
 
       await toolkit.newExportFile("firm", "2000", "export_1");
 
+      expect(SF.findExportFileByName).toHaveBeenCalledWith("firm", "2000", "export_1");
       expect(SF.createExportFile).not.toHaveBeenCalled();
+      expect(fs.readFileSync(configPath, "utf8")).toBe(configBefore);
       expect(consola.error).toHaveBeenCalledWith(expect.stringContaining('Export file "export_1": firm 2000 has Dutch disabled'));
       expect(process.exitCode).toBe(1);
       process.exitCode = originalExitCode;

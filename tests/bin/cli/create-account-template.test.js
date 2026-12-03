@@ -76,6 +76,8 @@ describe("create-account-template", () => {
 
       await toolkit.newAccountTemplate("firm", "2000", "account_1");
 
+      expect(SF.findAccountTemplateByName).toHaveBeenCalledWith("firm", "2000", "account_1");
+      expect(SF.createAccountTemplate).toHaveBeenCalledWith("firm", "2000", expect.objectContaining({ name_nl: "account_1" }));
       expect(consola.success).toHaveBeenCalledWith(expect.stringContaining('"account_1" created'));
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 2000 has Dutch disabled. The change was saved"));
       const configPath = path.join(tempDir, "account_templates", "account_1", "config.json");
@@ -89,10 +91,14 @@ describe("create-account-template", () => {
       const originalExitCode = process.exitCode;
 
       SF.findAccountTemplateByName.mockResolvedValue({ dutchDisabled: true });
+      const configPath = path.join(tempDir, "account_templates", "account_1", "config.json");
+      const configBefore = fs.readFileSync(configPath, "utf8");
 
       await toolkit.newAccountTemplate("firm", "2000", "account_1");
 
+      expect(SF.findAccountTemplateByName).toHaveBeenCalledWith("firm", "2000", "account_1");
       expect(SF.createAccountTemplate).not.toHaveBeenCalled();
+      expect(fs.readFileSync(configPath, "utf8")).toBe(configBefore);
       expect(consola.error).toHaveBeenCalledWith(expect.stringContaining('Account template "account_1": firm 2000 has Dutch disabled'));
       expect(process.exitCode).toBe(1);
       process.exitCode = originalExitCode;
@@ -108,6 +114,9 @@ describe("create-account-template", () => {
 
       await toolkit.newAccountTemplate("firm", "2000", "account_1");
 
+      expect(SF.createAccountTemplate).toHaveBeenCalledWith("firm", "2000", expect.objectContaining({ name_nl: "account_1" }));
+      const config = JSON.parse(fs.readFileSync(path.join(tempDir, "account_templates", "account_1", "config.json"), "utf8"));
+      expect(config.id["2000"]).toBeUndefined();
       expect(consola.error).toHaveBeenCalledWith("Account template creation failed: account_1");
       expect(process.exitCode).toBe(1);
       process.exitCode = originalExitCode;
