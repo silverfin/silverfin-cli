@@ -89,6 +89,8 @@ describe("import-account-template", () => {
 
       await toolkit.fetchAccountTemplateByName("firm", "1001", "account_1");
 
+      expect(SF.findAccountTemplateByName).toHaveBeenCalledWith("firm", "1001", "account_1");
+      expect(fs.existsSync(path.join(tempDir, "account_templates", "account_1"))).toBe(false);
       expect(consola.error).toHaveBeenCalledWith(expect.stringContaining('Account template "account_1": firm 1001 has Dutch disabled'));
       expect(process.exit).toHaveBeenCalledWith(1);
       expect(consola.success).not.toHaveBeenCalled();

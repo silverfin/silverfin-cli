@@ -100,6 +100,8 @@ describe("import-export-file", () => {
 
       await toolkit.fetchExportFileByName("firm", "1001", "export_1");
 
+      expect(SF.findExportFileByName).toHaveBeenCalledWith("firm", "1001", "export_1");
+      expect(fs.existsSync(path.join(tempDir, "export_files", "export_1"))).toBe(false);
       expect(consola.error).toHaveBeenCalledWith(expect.stringContaining('Export file "export_1": firm 1001 has Dutch disabled'));
       expect(process.exit).toHaveBeenCalledWith(1);
       expect(consola.success).not.toHaveBeenCalled();
