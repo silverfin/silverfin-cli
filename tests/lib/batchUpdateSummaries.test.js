@@ -94,6 +94,30 @@ describe("Batch update error summaries", () => {
 
       expect(consola.error).toHaveBeenCalledWith(`${label} t1: The Silverfin API returned a server error 503 (Service Unavailable) for firm 542.`);
       expect(consola.error).toHaveBeenCalledWith(`${label} t2: The Silverfin API could not be reached: ECONNRESET.`);
+      expect(consola.log).toHaveBeenCalledWith("This is usually temporary. Wait a moment and run the command again.");
+      expect(consola.log).toHaveBeenCalledWith("Check your internet connection, VPN or proxy, and run the command again.");
+    });
+
+    it("prints an outage hint once when several templates hit the same outage", () => {
+      const outage = () =>
+        Object.assign(new Error("Request failed with status code 503"), {
+          isAxiosError: true,
+          config: {},
+          response: { status: 503 },
+        });
+      errorUtils.printSharedPartBatchErrorSummary([
+        { kind: "exception", name: "sp1", rawError: outage() },
+        { kind: "exception", name: "sp2", rawError: outage() },
+      ]);
+      const hintLines = consola.log.mock.calls.filter((c) => String(c[0]).includes("run the command again"));
+      expect(hintLines).toHaveLength(1);
+    });
+
+    it("prints no outage hint for a deferred exception that is not an outage", () => {
+      const enoent = Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
+      errorUtils.printSharedPartBatchErrorSummary([{ kind: "exception", name: "sp1", message: "The path x was not found", rawError: enoent }]);
+      const hintLogged = consola.log.mock.calls.some((c) => String(c[0]).includes("run the command again"));
+      expect(hintLogged).toBe(false);
     });
 
     it("keeps a deferred exception's own message when it is not an outage", () => {
