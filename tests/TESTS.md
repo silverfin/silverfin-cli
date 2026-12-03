@@ -207,6 +207,8 @@ Source: `index.js` → `lib/templates/reconciliationText.js`
 | Function | Test | Description |
 |---|---|---|
 | `newReconciliation` | should create reconciliation and store new id on success | Verifies the reconciliation is POSTed to the API, the returned ID is stored in `config.json`, and a success message is logged. |
+| `newReconciliation` | should not warn about Dutch disabled when the create response has name_nl | Verifies that a create on a firm with Dutch enabled (`name_nl` in the 201 response) logs no Dutch-disabled warning. |
+| `newReconciliation` | should warn about Dutch disabled when the create response omits name_nl | Verifies that a create on a Dutch-off firm still succeeds and logs the Dutch-disabled warning, so a later `import-reconciliation` skip is not a surprise (#232). |
 | `newReconciliation` | should skip creation when reconciliation already exists on remote | Verifies that when a matching handle is found remotely the create API is not called and a warning is logged. |
 
 ---

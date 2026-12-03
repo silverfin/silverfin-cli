@@ -294,6 +294,7 @@ async function newReconciliation(type, envId, handle) {
     if (response && response.status == 201) {
       ReconciliationText.updateTemplateId(type, envId, handle, response.data.id);
       consola.success(`Reconciliation "${handle}" created on ${type} ${envId}`);
+      warnIfDutchDisabled(response, type, envId);
     }
   } catch (error) {
     errorUtils.errorHandler(error);
