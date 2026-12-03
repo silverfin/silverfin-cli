@@ -307,6 +307,14 @@ describe("utils/errorUtils", () => {
       expect(exitSpy).toHaveBeenCalledWith(1);
     });
 
+    it("still prints and exits 1 for an object JSON.stringify cannot serialise (circular reference)", () => {
+      const circular = { status: "failed" };
+      circular.self = circular;
+      errorUtils.uncaughtErrors(circular);
+      expect(consola.error).toHaveBeenCalledWith("[object Object]");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
     it("reaches it through errorHandler, as the import catch sites do", () => {
       errorUtils.errorHandler("template not found");
       expect(consola.error).toHaveBeenCalledWith("template not found");
