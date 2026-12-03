@@ -41,8 +41,7 @@ async function fetchReconciliationById(type, envId, id) {
       template,
     };
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -74,8 +73,7 @@ async function fetchReconciliationByHandle(type, envId, handle) {
 
     fetchReconciliationById(type, envId, id);
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -327,8 +325,7 @@ async function fetchExportFileByName(type, envId, name) {
       consola.success(`Export file "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -352,8 +349,7 @@ async function fetchExportFileById(type, envId, id) {
       template,
     };
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -598,8 +594,7 @@ async function fetchAccountTemplateByName(type, envId, name) {
       consola.success(`Account template "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -617,8 +612,7 @@ async function fetchAccountTemplateById(type, envId, id) {
       consola.success(`Account template "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -876,8 +870,7 @@ async function fetchSharedPartById(type, envId, sharedPartId) {
 
     return template.data;
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 

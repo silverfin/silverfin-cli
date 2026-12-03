@@ -74,6 +74,34 @@ describe("Batch update error summaries", () => {
       expect(consola.error).toHaveBeenCalledWith("Shared part sp1: Something broke");
     });
 
+    it.each([
+      ["printReconciliationBatchErrorSummary", "handle", "Reconciliation"],
+      ["printExportFileBatchErrorSummary", "name", "Export file"],
+      ["printSharedPartBatchErrorSummary", "name", "Shared part"],
+      ["printAccountTemplateBatchErrorSummary", "name", "Account template"],
+    ])("%s shows the readable wording for a deferred outage instead of the raw axios text", (fn, key, label) => {
+      const outage = Object.assign(new Error("Request failed with status code 503"), {
+        isAxiosError: true,
+        config: { headers: { "X-Firm-ID": 542 } },
+        response: { status: 503, statusText: "Service Unavailable" },
+      });
+      const reset = Object.assign(new Error("socket hang up"), { isAxiosError: true, code: "ECONNRESET", request: {}, config: {} });
+
+      errorUtils[fn]([
+        { kind: "exception", [key]: "t1", message: outage.message, rawError: outage },
+        { kind: "exception", [key]: "t2", message: reset.message, rawError: reset },
+      ]);
+
+      expect(consola.error).toHaveBeenCalledWith(`${label} t1: The Silverfin API returned a server error 503 (Service Unavailable) for firm 542.`);
+      expect(consola.error).toHaveBeenCalledWith(`${label} t2: The Silverfin API could not be reached: ECONNRESET.`);
+    });
+
+    it("keeps a deferred exception's own message when it is not an outage", () => {
+      const enoent = Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
+      errorUtils.printSharedPartBatchErrorSummary([{ kind: "exception", name: "sp1", message: "The path x was not found", rawError: enoent }]);
+      expect(consola.error).toHaveBeenCalledWith("Shared part sp1: The path x was not found");
+    });
+
     it("printSharedPartBatchErrorSummary prints deduped get-shared-part-id hint for missing_id", () => {
       errorUtils.printSharedPartBatchErrorSummary([{ kind: "missing_id", name: "sp1" }]);
       expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("get-shared-part-id --all"));
