@@ -249,4 +249,36 @@ describe("utils/errorUtils", () => {
       expect(stderrSpy.mock.calls.flat().join("\n")).not.toContain("Please open an issue");
     });
   });
+
+  // ─── uncaughtErrors: values without a stack ────────────────────────────────
+
+  describe("uncaughtErrors without a stack", () => {
+    let exitSpy;
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      exitSpy = jest.spyOn(process, "exit").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      exitSpy.mockRestore();
+    });
+
+    it.each([
+      ["a thrown string", "template not found", "template not found"],
+      ["an object with a message", { message: "no access" }, "no access"],
+      ["a plain object", { status: "failed" }, '{"status":"failed"}'],
+      ["undefined", undefined, "undefined"],
+    ])("prints %s instead of exiting silently, exit 1", (_label, thrown, printed) => {
+      errorUtils.uncaughtErrors(thrown);
+      expect(consola.error).toHaveBeenCalledWith(printed);
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it("reaches it through errorHandler, as the import catch sites do", () => {
+      errorUtils.errorHandler("template not found");
+      expect(consola.error).toHaveBeenCalledWith("template not found");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+  });
 });

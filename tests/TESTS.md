@@ -763,6 +763,8 @@ Source: `lib/utils/errorUtils.js`
 | `apiUnavailable` | leaves an unhandled 4xx alone | Verifies that a 409 is still reported as a CLI bug. |
 | `apiUnavailable` | leaves an error that is not from axios alone | Verifies that a non-axios `ECONNRESET` is not mistaken for an API failure. |
 | `apiUnavailable` | is checked by uncaughtErrors | Verifies that an unhandled rejection reaching `uncaughtErrors` directly gets the same short message. |
+| `uncaughtErrors` | prints %s instead of exiting silently, exit 1 | Verifies that a thrown string, an object with a `message`, a plain object and `undefined`, none of which has a stack, are printed before the exit. |
+| `uncaughtErrors` | reaches it through errorHandler, as the import catch sites do | Verifies that a thrown string passed to `errorHandler` is printed, not swallowed. |
 | `apiUnavailable` | leaves a request that was never sent alone | Verifies that an axios error without `error.request` (bad URL, unsupported protocol, cancelled call) is still reported as a CLI bug, not as a network problem. |
 | `apiUnavailable` | names the host of a plain request instead of blaming the Silverfin API | Verifies that a request without a `baseURL` (e.g. a presigned download) is attributed to its host. |
 | `apiUnavailable` | keeps the Silverfin API wording for a request with a baseURL | Verifies that requests through the API instances still say "The Silverfin API". |
