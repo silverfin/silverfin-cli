@@ -69,5 +69,20 @@ describe("get-account-template-id", () => {
       expect(result).toBe(false);
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("account_1"));
     });
+
+    it("should show the enable-Dutch message and return false when Dutch is disabled", async () => {
+      const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
+      await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+      const originalExitCode = process.exitCode;
+
+      SF.findAccountTemplateByName.mockResolvedValue({ dutchDisabled: true });
+
+      const result = await toolkit.getTemplateId("firm", "1001", "accountTemplate", "account_1");
+
+      expect(result).toBe(false);
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("Account template account_1: firm 1001 has Dutch disabled"));
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
+    });
   });
 });

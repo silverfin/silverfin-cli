@@ -52,6 +52,7 @@ describe("import-reconciliation", () => {
           ],
           tests: "test_1:\n  data:\n    period:\n      year: 2023\n  results:\n    verified: true",
           name_en: "Test Reconciliation",
+          name_nl: "Test Reconciliation",
           reconciliation_type: "can_be_reconciled_without_data",
           externally_managed: true,
           published: true,
@@ -114,7 +115,7 @@ describe("import-reconciliation", () => {
             hide_code: true,
             is_active: true,
             name_en: "Test Reconciliation",
-            name_nl: "test_reconciliation",
+            name_nl: "Test Reconciliation",
             name_fr: "",
             description_en: "",
             description_fr: "",
@@ -140,6 +141,7 @@ describe("import-reconciliation", () => {
           ],
           tests: "updated_test:\n  data:\n    company:\n      name: Test Company\n  results:\n    status: updated",
           name_en: "Existing Reconciliation Updated",
+          name_nl: "Existing Reconciliation Updated",
           reconciliation_type: "only_reconciled_with_data",
           externally_managed: false,
           published: true,
@@ -226,6 +228,7 @@ describe("import-reconciliation", () => {
             text_parts: [],
             tests: "partner_test:\n  data: {}\n  results:\n    partner_specific: true",
             name_en: "Partner Reconciliation",
+            name_nl: "Partner Reconciliation",
             reconciliation_type: "can_be_reconciled_without_data",
             published: true,
           };
@@ -264,6 +267,7 @@ describe("import-reconciliation", () => {
             ],
             tests: "updated_partner_test:\n  data:\n    partner:\n      data: updated\n  results:\n    partner_verified: true",
             name_en: "Existing Partner Reconciliation Updated",
+            name_nl: "Existing Partner Reconciliation Updated",
             reconciliation_type: "only_reconciled_with_data",
             externally_managed: true,
             published: false,
@@ -385,6 +389,7 @@ describe("import-reconciliation", () => {
         text_parts: [],
         tests: "remote_test:\n  data: {}\n  results: {}",
         name_en: "Remote Reconciliation",
+        name_nl: "Remote Reconciliation",
         reconciliation_type: "can_be_reconciled_without_data",
         published: true,
       };
@@ -407,6 +412,27 @@ describe("import-reconciliation", () => {
       const config = JSON.parse(fs.readFileSync(path.join(reconciliationDir, "config.json"), "utf8"));
       expect(config.id).toEqual({ 1001: 67890 });
       expect(config.handle).toBe("remote_reconciliation");
+    });
+  });
+
+  describe("import from a firm with Dutch disabled", () => {
+    it("should skip a reconciliation without name_nl instead of writing a config the next update would fill with the handle", async () => {
+      SF.readReconciliationTextById.mockResolvedValue({
+        data: {
+          id: 13579,
+          handle: "dutch_off_reconciliation",
+          text: "{% comment %}content{% endcomment %}",
+          text_parts: [],
+          name_en: "Dividends",
+          reconciliation_type: "can_be_reconciled_without_data",
+        },
+      });
+
+      await toolkit.fetchReconciliationById("firm", "1001", "13579");
+
+      expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining('Template name_nl is missing "dutch_off_reconciliation". Skipping. NL must be enabled'));
+      expect(consola.success).not.toHaveBeenCalled();
+      expect(fs.existsSync(path.join(tempDir, "reconciliation_texts", "dutch_off_reconciliation"))).toBe(false);
     });
   });
 });
