@@ -1,3 +1,4 @@
+const fs = require("fs");
 const fsPromises = require("fs").promises;
 const path = require("path");
 const os = require("os");
@@ -67,6 +68,8 @@ describe("update-account-template", () => {
       await toolkit.publishAccountTemplateByName("firm", "1001", "account_1");
       await toolkit.publishAccountTemplateByName("firm", "1001", "account_1");
 
+      expect(SF.updateAccountTemplate).toHaveBeenCalledTimes(2);
+      expect(SF.updateAccountTemplate).toHaveBeenCalledWith("firm", "1001", 1101, expect.objectContaining({ name_nl: "account_1" }));
       expect(consola.success).toHaveBeenCalledTimes(2);
       expect(consola.warn).toHaveBeenCalledTimes(1);
     });
@@ -83,6 +86,9 @@ describe("update-account-template", () => {
       const result = await toolkit.publishAccountTemplateByName("firm", "1001", "account_1");
 
       expect(result).toBe(true);
+      expect(SF.updateAccountTemplate).toHaveBeenCalledWith("firm", "1001", 1101, expect.objectContaining({ name_nl: "account_1" }));
+      const config = JSON.parse(fs.readFileSync(path.join(tempDir, "account_templates", "account_1", "config.json"), "utf8"));
+      expect(config.name_nl).toBe("account_1");
       expect(consola.success).toHaveBeenCalledWith("Account template updated: account_1");
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
       expect(consola.error).not.toHaveBeenCalled();
@@ -97,6 +103,9 @@ describe("update-account-template", () => {
       const result = await toolkit.publishAccountTemplateByName("firm", "1001", "account_1");
 
       expect(result).toBe(false);
+      expect(SF.updateAccountTemplate).toHaveBeenCalledWith("firm", "1001", 1101, expect.objectContaining({ name_nl: "account_1" }));
+      const config = JSON.parse(fs.readFileSync(path.join(tempDir, "account_templates", "account_1", "config.json"), "utf8"));
+      expect(config.name_nl).toBe("account_1");
       expect(consola.error).toHaveBeenCalledWith("Account template update failed: account_1");
     });
 
@@ -144,6 +153,9 @@ describe("update-account-template", () => {
       const result = await toolkit.publishAccountTemplateById("firm", "1001", 1101);
 
       expect(result).toBe(true);
+      expect(SF.updateAccountTemplate).toHaveBeenCalledWith("firm", "1001", 1101, expect.objectContaining({ name_nl: "account_1" }));
+      const config = JSON.parse(fs.readFileSync(path.join(tempDir, "account_templates", "account_1", "config.json"), "utf8"));
+      expect(config.name_nl).toBe("account_1");
       expect(consola.success).toHaveBeenCalledWith("Account template updated: account_1 (ID: 1101)");
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("firm 1001 has Dutch disabled. The change was saved"));
       expect(consola.error).not.toHaveBeenCalled();

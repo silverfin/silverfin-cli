@@ -445,6 +445,7 @@ describe("import-reconciliation", () => {
 
       await toolkit.fetchReconciliationById("firm", "1001", "13579");
 
+      expect(SF.readReconciliationTextById).toHaveBeenCalledWith("firm", "1001", "13579");
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining('Template name_nl is missing "dutch_off_reconciliation". Skipping. NL must be enabled'));
       expect(consola.success).not.toHaveBeenCalled();
       expect(fs.existsSync(path.join(tempDir, "reconciliation_texts", "dutch_off_reconciliation"))).toBe(false);
