@@ -740,6 +740,7 @@ Source: `lib/utils/apiUtils.js`
 | `responseErrorHandler` | should log error and call process.exit(1) for 422 response (then rethrows since exit is mocked) | Verifies that a 422 logs an error, calls `process.exit(1)`, and then rethrows. |
 | `responseErrorHandler` | should log debug and NOT call process.exit for 401 response (rethrows after logging) | Verifies that a 401 logs a debug message and rethrows without exiting the process. |
 | `responseErrorHandler` | should log error and call process.exit for 403 response (then rethrows since exit is mocked) | Verifies that a 403 logs an error, calls `process.exit(1)`, and then rethrows. |
+| `responseErrorHandler` | should name the %s a 403 was returned for | Verifies that the 403 message names the firm (`X-Firm-ID` header) or partner (`partner_id` param) of the request. |
 | `responseErrorHandler` | should rethrow error when there is no response property (unhandled error) | Verifies that errors without an HTTP response (e.g. network errors) are rethrown without exiting. |
 | `validationErrorHandler` | should return the 422 response without logging an error or exiting | Verifies that a 422 is returned to the caller unlogged and the process keeps running. |
 | `validationErrorHandler` | should hand any other status to responseErrorHandler | Verifies that a 404 is logged and returns `undefined`, as `responseErrorHandler` does. |
@@ -777,6 +778,9 @@ Source: `lib/utils/errorUtils.js`
 | `missingHandle` | should suggest the command which lists the handles available | Verifies that the caller's command is printed as the next step. |
 | `missingHandle` | should ask for a valid handle when no command is suggested | Verifies that the user is still told what to do when the caller offers no command. |
 | `missingHandle` | should return false | Verifies that the caller decides what happens next. |
+| `missing*Id` | %s names the %s field and prints the get-…-id hint | Verifies that each template type points at the field its folder is named after (`handle`, `name` or `name_nl`), prints its own `get-…-id` command, and returns `false`. |
+| `missing*Id` | sends both get-…-id commands to the %s the update was sent to | Verifies that the hint appends `--partner <id>` or `--firm <id>` to both commands, so the ID is fetched for the same target the retried update uses. |
+| `missing*Id` | leaves the target out when none is known | Verifies that the hint has no `--firm`/`--partner` option when the caller passes no firm or partner. |
 | `invalidHandleFormat` | should name the handle and the label | Verifies that the rejected handle appears in the message. |
 | `invalidHandleFormat` | should say what a handle cannot contain | Verifies that the message explains why the handle cannot be used as a file name. |
 | `invalidHandleFormat` | should suggest the command which lists the handles available | Verifies that the caller's command is printed as the next step. |
@@ -1077,27 +1081,31 @@ Source: `index.js` (toolkit)
 |---|---|---|
 | `publishReconciliationById` | should successfully update reconciliation by ID when matching template found | Verifies that `findHandleByID` resolves the handle, `ReconciliationText.read` builds the payload, `updateReconciliationText` is called, and `true` is returned. |
 | `publishReconciliationById` | should return false when no template found with matching ID | Verifies that an error message is logged and `false` is returned when `findHandleByID` returns `undefined`. |
+| `publishReconciliationById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishReconciliationById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishReconciliationById` | should handle partner type correctly | Verifies that partner updates include `version_significant_change: false` in the payload. |
-| `publishReconciliationById` | should return false when template reading fails | Verifies that `undefined` is returned when `ReconciliationText.read` returns `null`. |
 | `publishReconciliationById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when `updateReconciliationText` returns `null`. |
 | `publishReconciliationById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler` without rethrowing. |
 | `publishReconciliationById` | should use default message when none provided | Verifies that the default `"Updated with the Silverfin CLI"` version comment is used when no message is provided. |
 | `publishExportFileById` | should successfully update export file by ID when matching template found | Verifies that the export file is updated via the API and `true` is returned. |
 | `publishExportFileById` | should return false when no template found with matching ID | Verifies that an error is logged and `false` is returned when no local template matches the ID. |
-| `publishExportFileById` | should return false when template reading fails | Verifies that `undefined` is returned when `ExportFile.read` returns `null`. |
+| `publishExportFileById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishExportFileById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishExportFileById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when the update API returns `null`. |
 | `publishExportFileById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler`. |
 | `publishExportFileById` | should use default message when none provided | Verifies that the default version comment is used when no message argument is passed. |
 | `publishAccountTemplateById` | should successfully update account template by ID when matching template found | Verifies that mapping ranges are filtered to the current env type, the update API is called, and `true` is returned. |
 | `publishAccountTemplateById` | should return false when no template found with matching ID | Verifies that an error is logged and `false` is returned when no local template matches the ID. |
+| `publishAccountTemplateById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishAccountTemplateById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishAccountTemplateById` | should handle partner type correctly | Verifies that for partner updates only partner mapping ranges are included and `version_significant_change: false` is set. |
-| `publishAccountTemplateById` | should return false when template reading fails | Verifies that `undefined` is returned when `AccountTemplate.read` returns `null`. |
 | `publishAccountTemplateById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when the update API returns `null`. |
 | `publishAccountTemplateById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler`. |
 | `publishAccountTemplateById` | should use default message when none provided | Verifies that the default version comment is used and firm-type mapping ranges are included. |
 | `publishSharedPartById` | should successfully update shared part by ID when matching template found | Verifies the full update flow succeeds and returns `true`. |
 | `publishSharedPartById` | should return false when no template found with matching ID | Verifies that an error is logged and `false` is returned when no local template matches the ID. |
-| `publishSharedPartById` | should return false when template reading fails | Verifies that `undefined` is returned when `SharedPart.read` returns `null`. |
+| `publishSharedPartById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishSharedPartById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishSharedPartById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when the update API returns `null`. |
 | `publishSharedPartById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler`. |
 | `publishSharedPartById` | should use default message when none provided | Verifies that the default version comment is used when no message is passed. |

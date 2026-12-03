@@ -107,6 +107,59 @@ describe("Batch update error summaries", () => {
       expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("get-shared-part-id --all"));
     });
 
+    it("names why a template was skipped: its folder name or config.json", () => {
+      errorUtils.printExportFileBatchErrorSummary([{ kind: "skipped", name: "exp1" }]);
+      expect(consola.error).toHaveBeenCalledWith("Export file exp1: skipped, its folder name or config.json is invalid (see the warning above)");
+    });
+
+    it("prints a line for an unknown kind, so the count and the lines match", () => {
+      errorUtils.printSharedPartBatchErrorSummary([
+        // A made-up kind: validation_failed is a known kind once #291 is merged in
+        { kind: "not_a_real_kind", name: "sp1", message: "name: can't be blank" },
+        { kind: "something_new", name: "sp2" },
+      ]);
+      expect(consola.error).toHaveBeenCalledWith("Shared part update finished with 2 error(s):");
+      expect(consola.error).toHaveBeenCalledWith("Shared part sp1: name: can't be blank");
+      expect(consola.error).toHaveBeenCalledWith("Shared part sp2: something_new");
+    });
+
+    it.each([
+      ["printReconciliationBatchErrorSummary", "silverfin get-reconciliation-id --handle <handle>"],
+      ["printAccountTemplateBatchErrorSummary", 'silverfin get-account-template-id --name "<name>"'],
+    ])("%s uses the right placeholder in the one-template hint", (fn, command) => {
+      errorUtils[fn]([{ kind: "missing_id", handle: "t1", name: "t1" }]);
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining(command));
+    });
+
+    it("printSharedPartBatchErrorSummary sends the hint to the partner the updates went to", () => {
+      errorUtils.printSharedPartBatchErrorSummary([{ kind: "missing_id", name: "sp1" }], "partner", "77");
+      expect(consola.log).toHaveBeenCalledWith(
+        "Try running: silverfin get-shared-part-id --all --partner 77 (or silverfin get-shared-part-id --shared-part <name> --partner 77 for one template)"
+      );
+    });
+
+    it("publishExportFileByName on a partner prints a hint that targets that partner", async () => {
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ partner_id: {} });
+
+      await toolkit.publishExportFileByName("partner", "77", "exp1", mockMessage);
+
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining('silverfin get-export-file-id --name "exp1" --partner 77'));
+    });
+
+    it("printAccountTemplateBatchErrorSummary lists a skipped template without the missing-id hint", () => {
+      errorUtils.printAccountTemplateBatchErrorSummary([{ kind: "skipped", name: "at1" }]);
+      expect(consola.error).toHaveBeenCalledWith("Account template update finished with 1 error(s):");
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("Account template at1: skipped"));
+      const hintLogged = consola.log.mock.calls.some((c) => String(c[0]).includes("get-account-template-id"));
+      expect(hintLogged).toBe(false);
+    });
+
+    it("printReconciliationBatchErrorSummary names the handle field for missing_id", () => {
+      errorUtils.printReconciliationBatchErrorSummary([{ kind: "missing_id", handle: "h1" }]);
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("matches the handle in config.json"));
+    });
+
     it("printAccountTemplateBatchErrorSummary prints missing_id hint once for two rows", () => {
       errorUtils.printAccountTemplateBatchErrorSummary([
         { kind: "missing_id", name: "at1" },
@@ -328,5 +381,57 @@ describe("Batch update error summaries", () => {
 
       expect(deferred).toEqual([{ kind: "update_failed", name: "at1" }]);
     });
+
+    // read() returns false when it skips a template, e.g. a folder name not matching name_nl
+    it.each([
+      ["publishReconciliationByHandle", () => ReconciliationText, { kind: "skipped", handle: "t1" }],
+      ["publishExportFileByName", () => ExportFile, { kind: "skipped", name: "t1" }],
+      ["publishAccountTemplateByName", () => AccountTemplate, { kind: "skipped", name: "t1" }],
+      ["publishSharedPartByName", () => SharedPart, { kind: "skipped", name: "t1" }],
+    ])("%s records a template that read() skipped", async (fn, templateClass, expected) => {
+      const deferred = [];
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ id: { [mockEnvId]: "1" } });
+      templateClass().read.mockResolvedValue(false);
+
+      const result = await toolkit[fn](mockType, mockEnvId, "t1", mockMessage, deferred);
+
+      expect(result).toBe(false);
+      expect(deferred).toEqual([expected]);
+    });
+
+    it.each([
+      ["publishReconciliationByHandle", () => ReconciliationText],
+      ["publishExportFileByName", () => ExportFile],
+      ["publishAccountTemplateByName", () => AccountTemplate],
+      ["publishSharedPartByName", () => SharedPart],
+    ])("%s fails a single update that read() skipped, so a caller doesn't read it as pushed", async (fn, templateClass) => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ id: { [mockEnvId]: "1" } });
+      templateClass().read.mockResolvedValue(false);
+
+      const result = await toolkit[fn](mockType, mockEnvId, "t1", mockMessage);
+
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
+    });
+
+    it.each(["publishReconciliationByHandle", "publishExportFileByName", "publishAccountTemplateByName", "publishSharedPartByName"])(
+      "%s fails a single update without an ID",
+      async (fn) => {
+        const originalExitCode = process.exitCode;
+        process.exitCode = undefined;
+        fsUtils.configExists.mockReturnValue(false);
+
+        const result = await toolkit[fn](mockType, mockEnvId, "t1", mockMessage);
+
+        expect(result).toBe(false);
+        expect(process.exitCode).toBe(1);
+        process.exitCode = originalExitCode;
+      }
+    );
   });
 });

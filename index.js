@@ -119,7 +119,7 @@ async function fetchExistingReconciliations(type, envId) {
       const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
       if (!templateId) {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
       } else {
         await fetchReconciliationById(type, envId, templateId);
       }
@@ -145,7 +145,9 @@ async function publishReconciliationByHandle(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", handle });
       } else {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -157,7 +159,9 @@ async function publishReconciliationByHandle(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", handle });
       } else {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -165,7 +169,12 @@ async function publishReconciliationByHandle(
     consola.debug(`Updating reconciliation ${handle}...`);
 
     const template = await ReconciliationText.read(handle);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why; record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", handle });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -228,13 +237,18 @@ async function publishReconciliationById(type, envId, reconciliationId, message 
 
     if (!matchingHandle) {
       consola.error(`No template found with reconciliation ID: ${reconciliationId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating reconciliation with ID ${reconciliationId} (handle: ${matchingHandle})...`);
 
     const template = await ReconciliationText.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -270,7 +284,7 @@ async function publishAllReconciliations(type, envId, message = "updated through
     if (!handle) continue;
     await publishReconciliationByHandle(type, envId, handle, message, deferredErrors);
   }
-  errorUtils.printReconciliationBatchErrorSummary(deferredErrors);
+  errorUtils.printReconciliationBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -385,7 +399,7 @@ async function fetchExistingExportFiles(type, envId) {
     const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
     if (!templateId) {
-      errorUtils.missingExportFileId(name);
+      errorUtils.missingExportFileId(name, type, envId);
       return false;
     }
 
@@ -409,7 +423,9 @@ async function publishExportFileByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingExportFileId(name);
+        errorUtils.missingExportFileId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -421,7 +437,9 @@ async function publishExportFileByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingExportFileId(name);
+        errorUtils.missingExportFileId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -429,7 +447,12 @@ async function publishExportFileByName(
     consola.debug(`Updating export file ${name}...`);
 
     const template = await ExportFile.read(name);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why (e.g. folder name not matching name_nl); record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", name });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -491,13 +514,18 @@ async function publishExportFileById(type, envId, exportFileId, message = "Updat
 
     if (!matchingHandle) {
       consola.error(`No template found with export file ID: ${exportFileId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating export file with ID ${exportFileId} (handle: ${matchingHandle})...`);
 
     const template = await ExportFile.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -532,7 +560,7 @@ async function publishAllExportFiles(type, envId, message = "updated through the
     if (!name) continue;
     await publishExportFileByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printExportFileBatchErrorSummary(deferredErrors);
+  errorUtils.printExportFileBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -646,7 +674,7 @@ async function fetchExistingAccountTemplates(type, envId) {
     const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
     if (!templateId) {
-      errorUtils.missingAccountTemplateId(name);
+      errorUtils.missingAccountTemplateId(name, type, envId);
       return false;
     }
 
@@ -670,7 +698,9 @@ async function publishAccountTemplateByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingAccountTemplateId(name);
+        errorUtils.missingAccountTemplateId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -682,7 +712,9 @@ async function publishAccountTemplateByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingAccountTemplateId(name);
+        errorUtils.missingAccountTemplateId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -690,7 +722,12 @@ async function publishAccountTemplateByName(
     consola.debug(`Updating account template ${name}...`);
 
     const template = await AccountTemplate.read(name);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why (e.g. folder name not matching name_nl); record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", name });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -758,13 +795,18 @@ async function publishAccountTemplateById(type, envId, accountTemplateId, messag
 
     if (!matchingHandle) {
       consola.error(`No template found with account template ID: ${accountTemplateId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating account template with ID ${accountTemplateId} (handle: ${matchingHandle})...`);
 
     const template = await AccountTemplate.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -805,7 +847,7 @@ async function publishAllAccountTemplates(type, envId, message = "updated throug
     if (!name) continue;
     await publishAccountTemplateByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printAccountTemplateBatchErrorSummary(deferredErrors);
+  errorUtils.printAccountTemplateBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -925,7 +967,7 @@ async function fetchExistingSharedParts(type, envId) {
       const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
       if (!templateId) {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
       } else {
         await fetchSharedPartById(type, envId, templateId);
       }
@@ -950,7 +992,9 @@ async function publishSharedPartByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -961,14 +1005,21 @@ async function publishSharedPartByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
     consola.debug(`Updating shared part ${name}...`);
 
     const template = await SharedPart.read(name);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why; record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", name });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -1029,13 +1080,18 @@ async function publishSharedPartById(type, envId, sharedPartId, message = "Updat
 
     if (!matchingHandle) {
       consola.error(`No template found with shared part ID: ${sharedPartId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating shared part with ID ${sharedPartId} (handle: ${matchingHandle})...`);
 
     const template = await SharedPart.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -1069,7 +1125,7 @@ async function publishAllSharedParts(type, envId, message = "updated through the
     if (!name) continue;
     await publishSharedPartByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printSharedPartBatchErrorSummary(deferredErrors);
+  errorUtils.printSharedPartBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }

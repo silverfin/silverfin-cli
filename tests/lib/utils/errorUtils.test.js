@@ -35,6 +35,38 @@ describe("utils/errorUtils", () => {
     });
   });
 
+  // ─── missing template IDs ──────────────────────────────────────────────────
+
+  describe("missing template IDs", () => {
+    it.each([
+      ["missingReconciliationId", "handle", "silverfin get-reconciliation-id --handle tpl"],
+      ["missingSharedPartId", "name", "silverfin get-shared-part-id --shared-part tpl"],
+      ["missingExportFileId", "name_nl", 'silverfin get-export-file-id --name "tpl"'],
+      ["missingAccountTemplateId", "name_nl", 'silverfin get-account-template-id --name "tpl"'],
+    ])("%s names the %s field and prints the get-…-id hint", (fn, identifier, command) => {
+      expect(errorUtils[fn]("tpl")).toBe(false);
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining(`tpl: ID is missing`));
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining(`folder name matches the ${identifier} in config.json`));
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining(command));
+    });
+
+    // Without the target, get-…-id fetches the ID for the default firm and the retried update fails again
+    it.each([
+      ["partner", "77", " --partner 77"],
+      ["firm", "12345", " --firm 12345"],
+    ])("sends both get-…-id commands to the %s the update was sent to", (type, envId, target) => {
+      errorUtils.missingExportFileId("tpl", type, envId);
+      expect(consola.log).toHaveBeenCalledWith(
+        `Try running: silverfin get-export-file-id --name "tpl"${target} or silverfin get-export-file-id --all${target}`
+      );
+    });
+
+    it("leaves the target out when none is known", () => {
+      errorUtils.missingReconciliationId("tpl");
+      expect(consola.log).toHaveBeenCalledWith("Try running: silverfin get-reconciliation-id --handle tpl or silverfin get-reconciliation-id --all");
+    });
+  });
+
   // ─── invalidHandleFormat ───────────────────────────────────────────────────
 
   describe("invalidHandleFormat", () => {
