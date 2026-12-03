@@ -100,6 +100,8 @@ describe("Toolkit", () => {
 
       const result = await toolkit.publishReconciliationById(mockType, mockEnvId, mockReconciliationId, mockMessage);
 
+      expect(ReconciliationText.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateReconciliationText).not.toHaveBeenCalled();
       expect(result).toBe(false);
       expect(process.exitCode).toBe(1);
       process.exitCode = originalExitCode;
@@ -200,6 +202,8 @@ describe("Toolkit", () => {
 
       const result = await toolkit.publishExportFileById(mockType, mockEnvId, mockExportFileId, mockMessage);
 
+      expect(ExportFile.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateExportFile).not.toHaveBeenCalled();
       expect(result).toBe(false);
       expect(process.exitCode).toBe(1);
       process.exitCode = originalExitCode;
@@ -335,6 +339,8 @@ describe("Toolkit", () => {
 
       const result = await toolkit.publishAccountTemplateById(mockType, mockEnvId, mockAccountTemplateId, mockMessage);
 
+      expect(AccountTemplate.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateAccountTemplate).not.toHaveBeenCalled();
       expect(result).toBe(false);
       expect(process.exitCode).toBe(1);
       process.exitCode = originalExitCode;
@@ -436,6 +442,8 @@ describe("Toolkit", () => {
 
       const result = await toolkit.publishSharedPartById(mockType, mockEnvId, mockSharedPartId, mockMessage);
 
+      expect(SharedPart.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateSharedPart).not.toHaveBeenCalled();
       expect(result).toBe(false);
       expect(process.exitCode).toBe(1);
       process.exitCode = originalExitCode;
@@ -1688,6 +1696,11 @@ describe("Toolkit", () => {
 
         const result = await toolkit[fn]("firm", "1001", 123, "msg");
 
+        expect(fsUtils.findHandleByID).toHaveBeenCalledWith("firm", "1001", expect.any(String), 123);
+        expect(SF.updateReconciliationText).not.toHaveBeenCalled();
+        expect(SF.updateExportFile).not.toHaveBeenCalled();
+        expect(SF.updateAccountTemplate).not.toHaveBeenCalled();
+        expect(SF.updateSharedPart).not.toHaveBeenCalled();
         expect(result).toBe(false);
         expect(process.exitCode).toBe(1);
         process.exitCode = originalExitCode;
