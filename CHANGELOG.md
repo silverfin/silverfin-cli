@@ -11,8 +11,6 @@ Commands that now report a failure (exit code `1`, where `0` means success):
 - An update the API rejects (`422`). The CLI no longer stops there: it lists the field errors (e.g. `name_nl: can't be blank`), updates the remaining templates, then reports the failure.
 - Lookups, imports and creates on a firm or partner with Dutch disabled. They stop with a message to enable Dutch. Updates still run, with a warning.
 
-Imports with a rejected login now exit with code `2`, the code for "run `silverfin authorize` again", and show that hint.
-
 Also improved:
 - A server error (`5xx`), rate limit (`429`) or network failure is no longer reported as a CLI bug. The CLI shows the status or error code and a hint to retry.
 - With Dutch disabled, an update that was saved no longer reports `update failed`, a create no longer makes a duplicate, and `import-reconciliation` no longer lets the next update overwrite the Dutch name with the handle.
