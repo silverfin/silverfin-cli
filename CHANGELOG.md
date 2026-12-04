@@ -8,6 +8,7 @@ Clearer error messages when a template command fails, and a command that fails n
 Commands that now report a failure (exit code `1`, where `0` means success):
 - A single update (`--handle`, `--name`, `--id`) whose template ID is missing or whose template is skipped. It used to report success.
 - A single update the API answers with `404` or `400`, for example a stale ID in `config.json` for a template deleted on the firm. It used to report success.
+- An `--all` update where a template is skipped (invalid folder name or `config.json`).
 - An update the API rejects (`422`). The CLI no longer stops there: it lists the field errors (e.g. `name_nl: can't be blank`), updates the remaining templates, then reports the failure.
 - Lookups, imports and creates on a firm or partner with Dutch disabled. They stop with a message to enable Dutch. Updates still run, with a warning.
 
