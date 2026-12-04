@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.64.0] (03/12/2026)
+Clearer error messages when a template command fails, and a command that fails now always reports it as failed, so a script or CI step stops instead of carrying on as if everything worked.
+
+Commands that now report a failure (exit code `1`, where `0` means success):
+- A single update (`--handle`, `--name`, `--id`) whose template ID is missing or whose template is skipped. It used to report success.
+- A single update the API answers with `404` or `400`, for example a stale ID in `config.json` for a template deleted on the firm. It used to report success.
+- An `--all` update where a template is skipped (invalid folder name or `config.json`).
+- An update the API rejects (`422`). The CLI no longer stops there: it lists the field errors (e.g. `name_nl: can't be blank`), updates the remaining templates, then reports the failure.
+- Lookups, imports and creates on a firm or partner with Dutch disabled. They stop with a message to enable Dutch. Updates still run, with a warning.
+
+Also improved:
+- A server error (`5xx`), rate limit (`429`) or network failure is no longer reported as a CLI bug. The CLI shows the status or error code and a hint to retry.
+- With Dutch disabled, an update that was saved no longer reports `update failed`, a create no longer makes a duplicate, and `import-reconciliation` no longer lets the next update overwrite the Dutch name with the handle.
+- "ID is missing" names the right `config.json` field for each template type, and for account templates and export files the `get-…-id` command that fixes it.
+- A `403` names the firm or partner, and an `--all` summary lists the templates it skipped.
+
 ## [1.63.1] (06/11/2026)
 Fix `create-account-template -p <partner-id>` dropping the partner's `mapping_list_ranges`. The create payload was always filtered down to `firm` ranges, so a template created on a partner arrived with no mapping list association at all — only its base `account_range`. The follow-up `update-account-template` then had to *add* the range instead of updating it, which the API rejects with `422 Not allowed to add range for mapping list <id>`.
 

@@ -79,7 +79,7 @@ export SF_BASIC_AUTH=...
 
 ## Advanced Settings
 
-Be sure to have enabled the "Dutch" locale in the firm's 'Advanced' settings. This is because the NL language is mandatory while interacting with templates (e.g. while creating them). If you are not using the NL locale, you could populate this field `name_nl` with your default language or English.
+Enable the "Dutch" locale in the firm's or partner's 'Advanced' settings. The CLI requires it: account template and export file folders are named after `name_nl`, and the API rejects a template with a blank `name_nl`. With Dutch disabled, the API leaves `name_nl` out of its responses, so lookups, imports and creates stop with a message to enable Dutch, and updates warn that it is disabled.
 
 ## Project structure conventions
 
@@ -143,12 +143,12 @@ The optional `/workflows` directory groups templates so statistics can be report
 
 - `name` is the label shown in the terminal output and stored in the CSV.
 - `templates.reconciliations`, `templates.accounts` and `templates.exports` are all required, and each must be an array. Use an empty array when the workflow contains no template of that type.
-- The values are the identifiers described in [Naming conventions](#naming-conventions): the `handle` for Reconciliation Texts, the `name_nl` for Account Templates and the `name` for Export Files. They must match the directory names in your repository.
+- The values are the identifiers described in [Naming conventions](#naming-conventions): the `handle` for Reconciliation Texts and the `name_nl` for Account Templates and Export Files. They must match the directory names in your repository.
 - Shared Parts are not part of a workflow, so they are excluded from workflow statistics.
 
 ### Naming conventions
 
-- As you can see in the previous diagram, we use `handle` for Reconciliation Texts, `name` for Shared Parts and Export Files and `name_nl` for Account Templates as their identifiers. We _strongly recommend to keep them unique_ since they will be used to name the directories, liquid files and yaml files and also to identify templates while running each of the commands. The only case where duplicate handles are supported in a single firm, are templates that are added from a marketplace package (so you could have one custom reconciliation text and one from the marketplace using the same handle, the CLI will skip the one from the marketplace and try to identify the custom one).
+- As you can see in the previous diagram, we use `handle` for Reconciliation Texts, `name` for Shared Parts and `name_nl` for Account Templates and Export Files as their identifiers. We _strongly recommend to keep them unique_ since they will be used to name the directories, liquid files and yaml files and also to identify templates while running each of the commands. The only case where duplicate handles are supported in a single firm, are templates that are added from a marketplace package (so you could have one custom reconciliation text and one from the marketplace using the same handle, the CLI will skip the one from the marketplace and try to identify the custom one).
 - The principal file of a Reconciliation Text, Export File or Account Template is always named `main.liquid` while every part is stored inside `/text_parts`.
 - For shared parts, since there is only one liquid file, we use the `name` property to give the name to the liquid file.
 - All templates always have a `config.json` file, where all the details of the template are stored.
@@ -355,6 +355,14 @@ Workflow totals and repository totals count different things, so do not compare 
 
 - The repository overview counts every non-empty template it finds, Shared Parts included.
 - A workflow overview counts the templates its workflow file lists, excluding Shared Parts. A listed template which is not stored in the repository is left out of the totals and named in a warning, so the numbers only ever describe templates you actually have.
+
+## Exit codes
+
+Scripts and CI can judge a run by its exit code:
+
+- `0`: the command succeeded.
+- `1`: the command failed, or at least one template in an `--all` run failed or was skipped. The output, and the summary at the end of an `--all` run, names each one. A server or network error (`5xx`, `429`, no response) also exits `1`, with a hint to retry.
+- `2`: the firm's stored credential was rejected and could not be renewed. Run `silverfin authorize` for that firm; retrying will not help.
 
 ## Contributing
 

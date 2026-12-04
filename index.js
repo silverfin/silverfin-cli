@@ -1,12 +1,25 @@
 const SF = require("./lib/api/sfApi");
 const fsUtils = require("./lib/utils/fsUtils");
 const errorUtils = require("./lib/utils/errorUtils");
+const templateUtils = require("./lib/utils/templateUtils");
 const { ReconciliationText } = require("./lib/templates/reconciliationText");
 const { SharedPart } = require("./lib/templates/sharedPart");
 const { firmCredentials } = require("./lib/api/firmCredentials");
 const { ExportFile } = require("./lib/templates/exportFile");
 const { AccountTemplate } = require("./lib/templates/accountTemplate");
 const { consola } = require("consola");
+
+// Whether a create/update was accepted. Judge on the HTTP status, never on a field of
+// the body: a firm with Dutch disabled saves the change but leaves `name_nl` out of
+// the response (#232). The API error handlers return undefined for a handled 400/404.
+function isSuccessfulResponse(response) {
+  return Boolean(response?.status >= 200 && response.status < 300);
+}
+
+// A saved create or update whose response leaves name_nl out comes from a firm or partner with Dutch disabled (#232)
+function warnIfDutchDisabled(response, type, envId) {
+  if (!response?.data?.name_nl) errorUtils.dutchDisabledAfterUpdate(type, envId);
+}
 
 async function fetchReconciliationById(type, envId, id) {
   try {
@@ -28,8 +41,7 @@ async function fetchReconciliationById(type, envId, id) {
       template,
     };
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -61,8 +73,7 @@ async function fetchReconciliationByHandle(type, envId, handle) {
 
     fetchReconciliationById(type, envId, id);
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -108,7 +119,7 @@ async function fetchExistingReconciliations(type, envId) {
       const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
       if (!templateId) {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
       } else {
         await fetchReconciliationById(type, envId, templateId);
       }
@@ -134,7 +145,9 @@ async function publishReconciliationByHandle(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", handle });
       } else {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -146,7 +159,9 @@ async function publishReconciliationByHandle(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", handle });
       } else {
-        errorUtils.missingReconciliationId(handle);
+        errorUtils.missingReconciliationId(handle, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -154,7 +169,12 @@ async function publishReconciliationByHandle(
     consola.debug(`Updating reconciliation ${handle}...`);
 
     const template = await ReconciliationText.read(handle);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why; record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", handle });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -166,14 +186,24 @@ async function publishReconciliationByHandle(
 
     const response = await SF.updateReconciliationText(type, envId, templateId, template);
 
+    if (response?.status === 422) {
+      if (defer) {
+        deferredErrors.push({ kind: "validation_failed", handle, errors: errorUtils.validationErrorLines(response.data) });
+        return false;
+      }
+      return errorUtils.templateUpdateRejected(`Reconciliation ${handle}`, response.data);
+    }
+
     if (response && response.data && response.data.handle) {
       consola.success(`Reconciliation updated: ${response.data.handle}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
         deferredErrors.push({ kind: "update_failed", handle });
       } else {
         consola.error(`Reconciliation update failed: ${handle}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -208,13 +238,18 @@ async function publishReconciliationById(type, envId, reconciliationId, message 
 
     if (!matchingHandle) {
       consola.error(`No template found with reconciliation ID: ${reconciliationId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating reconciliation with ID ${reconciliationId} (handle: ${matchingHandle})...`);
 
     const template = await ReconciliationText.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -226,11 +261,17 @@ async function publishReconciliationById(type, envId, reconciliationId, message 
 
     const response = await SF.updateReconciliationText(type, envId, reconciliationId, template);
 
+    if (response?.status === 422) {
+      return errorUtils.templateUpdateRejected(`Reconciliation ${matchingHandle} (ID: ${reconciliationId})`, response.data);
+    }
+
     if (response && response.data && response.data.handle) {
       consola.success(`Reconciliation updated: ${response.data.handle} (ID: ${reconciliationId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Reconciliation update failed for ID: ${reconciliationId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {
@@ -245,7 +286,7 @@ async function publishAllReconciliations(type, envId, message = "updated through
     if (!handle) continue;
     await publishReconciliationByHandle(type, envId, handle, message, deferredErrors);
   }
-  errorUtils.printReconciliationBatchErrorSummary(deferredErrors);
+  errorUtils.printReconciliationBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -267,6 +308,7 @@ async function newReconciliation(type, envId, handle) {
     if (response && response.status == 201) {
       ReconciliationText.updateTemplateId(type, envId, handle, response.data.id);
       consola.success(`Reconciliation "${handle}" created on ${type} ${envId}`);
+      warnIfDutchDisabled(response, type, envId);
     }
   } catch (error) {
     errorUtils.errorHandler(error);
@@ -284,6 +326,11 @@ async function fetchExportFileByName(type, envId, name) {
   try {
     const template = await SF.findExportFileByName(type, envId, name);
 
+    if (template?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Export file "${name}"`, type, envId);
+      process.exit(1);
+      return;
+    }
     if (!template) {
       consola.error(`Export file "${name}" wasn't found in ${type} ${envId}`);
       process.exit(1);
@@ -294,8 +341,7 @@ async function fetchExportFileByName(type, envId, name) {
       consola.success(`Export file "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -319,8 +365,7 @@ async function fetchExportFileById(type, envId, id) {
       template,
     };
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -356,7 +401,7 @@ async function fetchExistingExportFiles(type, envId) {
     const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
     if (!templateId) {
-      errorUtils.missingExportFileId(name);
+      errorUtils.missingExportFileId(name, type, envId);
       return false;
     }
 
@@ -380,7 +425,9 @@ async function publishExportFileByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingExportFileId(name);
+        errorUtils.missingExportFileId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -392,7 +439,9 @@ async function publishExportFileByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingExportFileId(name);
+        errorUtils.missingExportFileId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -400,7 +449,12 @@ async function publishExportFileByName(
     consola.debug(`Updating export file ${name}...`);
 
     const template = await ExportFile.read(name);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why (e.g. folder name not matching name_nl); record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", name });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -411,14 +465,24 @@ async function publishExportFileByName(
 
     const response = await SF.updateExportFile(type, envId, templateId, template);
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Export file updated: ${response.data.name_nl}`);
+    if (response?.status === 422) {
+      if (defer) {
+        deferredErrors.push({ kind: "validation_failed", name, errors: errorUtils.validationErrorLines(response.data) });
+        return false;
+      }
+      return errorUtils.templateUpdateRejected(`Export file ${name}`, response.data);
+    }
+
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Export file updated: ${name}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
         deferredErrors.push({ kind: "update_failed", name });
       } else {
         consola.error(`Export file update failed: ${name}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -453,13 +517,18 @@ async function publishExportFileById(type, envId, exportFileId, message = "Updat
 
     if (!matchingHandle) {
       consola.error(`No template found with export file ID: ${exportFileId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating export file with ID ${exportFileId} (handle: ${matchingHandle})...`);
 
     const template = await ExportFile.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -470,11 +539,17 @@ async function publishExportFileById(type, envId, exportFileId, message = "Updat
 
     const response = await SF.updateExportFile(type, envId, exportFileId, template);
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Export file updated: ${response.data.name_nl} (ID: ${exportFileId})`);
+    if (response?.status === 422) {
+      return errorUtils.templateUpdateRejected(`Export file ${matchingHandle} (ID: ${exportFileId})`, response.data);
+    }
+
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Export file updated: ${matchingHandle} (ID: ${exportFileId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Export file update failed for ID: ${exportFileId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {
@@ -489,7 +564,7 @@ async function publishAllExportFiles(type, envId, message = "updated through the
     if (!name) continue;
     await publishExportFileByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printExportFileBatchErrorSummary(deferredErrors);
+  errorUtils.printExportFileBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -498,6 +573,11 @@ async function publishAllExportFiles(type, envId, message = "updated through the
 async function newExportFile(type, envId, name) {
   try {
     const existingTemplate = await SF.findExportFileByName(type, envId, name);
+    // Without name_nl the "already exists" check can't see the template, so creating would duplicate it
+    if (existingTemplate?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Export file "${name}"`, type, envId);
+      return;
+    }
     if (existingTemplate) {
       consola.warn(`Export file "${name}" already exists on ${type} ${envId}. Skipping its creation`);
       return;
@@ -510,6 +590,7 @@ async function newExportFile(type, envId, name) {
     if (response && response.status == 201 && response.data) {
       ExportFile.updateTemplateId(type, envId, name, response.data.id);
       consola.success(`Export file "${name}" created on ${type} ${envId}`);
+      warnIfDutchDisabled(response, type, envId);
     } else {
       consola.error(`Export file creation failed: ${name}`);
       process.exitCode = 1;
@@ -530,6 +611,11 @@ async function fetchAccountTemplateByName(type, envId, name) {
   try {
     const template = await SF.findAccountTemplateByName(type, envId, name);
 
+    if (template?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Account template "${name}"`, type, envId);
+      process.exit(1);
+      return;
+    }
     if (!template) {
       consola.error(`Account template "${name}" wasn't found in ${type} ${envId}`);
       process.exit(1);
@@ -540,8 +626,7 @@ async function fetchAccountTemplateByName(type, envId, name) {
       consola.success(`Account template "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -559,8 +644,7 @@ async function fetchAccountTemplateById(type, envId, id) {
       consola.success(`Account template "${template?.name_nl}" imported from ${type} ${envId}`);
     }
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -594,7 +678,7 @@ async function fetchExistingAccountTemplates(type, envId) {
     const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
     if (!templateId) {
-      errorUtils.missingAccountTemplateId(name);
+      errorUtils.missingAccountTemplateId(name, type, envId);
       return false;
     }
 
@@ -618,7 +702,9 @@ async function publishAccountTemplateByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingAccountTemplateId(name);
+        errorUtils.missingAccountTemplateId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -630,7 +716,9 @@ async function publishAccountTemplateByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingAccountTemplateId(name);
+        errorUtils.missingAccountTemplateId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -638,7 +726,12 @@ async function publishAccountTemplateByName(
     consola.debug(`Updating account template ${name}...`);
 
     const template = await AccountTemplate.read(name);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why (e.g. folder name not matching name_nl); record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", name });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -655,14 +748,24 @@ async function publishAccountTemplateByName(
 
     const response = await SF.updateAccountTemplate(type, envId, templateId, template);
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Account template updated: ${response.data.name_nl}`);
+    if (response?.status === 422) {
+      if (defer) {
+        deferredErrors.push({ kind: "validation_failed", name, errors: errorUtils.validationErrorLines(response.data) });
+        return false;
+      }
+      return errorUtils.templateUpdateRejected(`Account template ${name}`, response.data);
+    }
+
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Account template updated: ${name}`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       if (defer) {
         deferredErrors.push({ kind: "update_failed", name });
       } else {
         consola.error(`Account template update failed: ${name}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -697,13 +800,18 @@ async function publishAccountTemplateById(type, envId, accountTemplateId, messag
 
     if (!matchingHandle) {
       consola.error(`No template found with account template ID: ${accountTemplateId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating account template with ID ${accountTemplateId} (handle: ${matchingHandle})...`);
 
     const template = await AccountTemplate.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -720,11 +828,17 @@ async function publishAccountTemplateById(type, envId, accountTemplateId, messag
 
     const response = await SF.updateAccountTemplate(type, envId, accountTemplateId, template);
 
-    if (response && response.data && response.data.name_nl) {
-      consola.success(`Account template updated: ${response.data.name_nl} (ID: ${accountTemplateId})`);
+    if (response?.status === 422) {
+      return errorUtils.templateUpdateRejected(`Account template ${matchingHandle} (ID: ${accountTemplateId})`, response.data);
+    }
+
+    if (isSuccessfulResponse(response)) {
+      consola.success(`Account template updated: ${matchingHandle} (ID: ${accountTemplateId})`);
+      warnIfDutchDisabled(response, type, envId);
       return true;
     } else {
       consola.error(`Account template update failed for ID: ${accountTemplateId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {
@@ -739,7 +853,7 @@ async function publishAllAccountTemplates(type, envId, message = "updated throug
     if (!name) continue;
     await publishAccountTemplateByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printAccountTemplateBatchErrorSummary(deferredErrors);
+  errorUtils.printAccountTemplateBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -749,6 +863,11 @@ async function newAccountTemplate(type, envId, name) {
   try {
     const existingTemplate = await SF.findAccountTemplateByName(type, envId, name);
 
+    // Without name_nl the "already exists" check can't see the template, so creating would duplicate it
+    if (existingTemplate?.dutchDisabled) {
+      errorUtils.dutchDisabled(`Account template "${name}"`, type, envId);
+      return;
+    }
     if (existingTemplate) {
       consola.warn(`Account template "${name}" already exists on ${type} ${envId}. Skipping its creation`);
       return;
@@ -769,6 +888,7 @@ async function newAccountTemplate(type, envId, name) {
     if (response && response.status == 201 && response.data) {
       AccountTemplate.updateTemplateId(type, envId, name, response.data.id);
       consola.success(`Account template "${name}" created on ${type} ${envId}.`);
+      warnIfDutchDisabled(response, type, envId);
     } else {
       consola.error(`Account template creation failed: ${name}`);
       process.exitCode = 1;
@@ -798,8 +918,7 @@ async function fetchSharedPartById(type, envId, sharedPartId) {
 
     return template.data;
   } catch (error) {
-    consola.error(error);
-    process.exit(1);
+    errorUtils.errorHandler(error);
   }
 }
 
@@ -854,7 +973,7 @@ async function fetchExistingSharedParts(type, envId) {
       const templateId = fsUtils.getTemplateId(type, envId, templateConfig);
 
       if (!templateId) {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
       } else {
         await fetchSharedPartById(type, envId, templateId);
       }
@@ -879,7 +998,9 @@ async function publishSharedPartByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
@@ -890,14 +1011,21 @@ async function publishSharedPartByName(
       if (defer) {
         deferredErrors.push({ kind: "missing_id", name });
       } else {
-        errorUtils.missingSharedPartId(name);
+        errorUtils.missingSharedPartId(name, type, envId);
+        // A single update has no summary: fail the run, so a caller doesn't read it as pushed
+        process.exitCode = 1;
       }
       return false;
     }
     consola.debug(`Updating shared part ${name}...`);
 
     const template = await SharedPart.read(name);
-    if (!template) return;
+    if (!template) {
+      // read() has already warned why; record it so an --all summary lists the skip, or fail a single update
+      if (defer) deferredErrors.push({ kind: "skipped", name });
+      else process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -908,6 +1036,14 @@ async function publishSharedPartByName(
 
     const response = await SF.updateSharedPart(type, envId, templateId, template);
 
+    if (response?.status === 422) {
+      if (defer) {
+        deferredErrors.push({ kind: "validation_failed", name, errors: errorUtils.validationErrorLines(response.data) });
+        return false;
+      }
+      return errorUtils.templateUpdateRejected(`Shared part ${name}`, response.data);
+    }
+
     if (response && response.data && response.data.name) {
       consola.success(`Shared part updated: ${response.data.name}`);
       return true;
@@ -916,6 +1052,7 @@ async function publishSharedPartByName(
         deferredErrors.push({ kind: "update_failed", name });
       } else {
         consola.error(`Shared part update failed: ${name}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -950,13 +1087,18 @@ async function publishSharedPartById(type, envId, sharedPartId, message = "Updat
 
     if (!matchingHandle) {
       consola.error(`No template found with shared part ID: ${sharedPartId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
 
     consola.debug(`Updating shared part with ID ${sharedPartId} (handle: ${matchingHandle})...`);
 
     const template = await SharedPart.read(matchingHandle);
-    if (!template) return;
+    // read() has already warned why
+    if (!template) {
+      process.exitCode = 1;
+      return false;
+    }
 
     // Add API-only required fields
     template.version_comment = message;
@@ -967,11 +1109,16 @@ async function publishSharedPartById(type, envId, sharedPartId, message = "Updat
 
     const response = await SF.updateSharedPart(type, envId, sharedPartId, template);
 
+    if (response?.status === 422) {
+      return errorUtils.templateUpdateRejected(`Shared part ${matchingHandle} (ID: ${sharedPartId})`, response.data);
+    }
+
     if (response && response.data && response.data.name) {
       consola.success(`Shared part updated: ${response.data.name} (ID: ${sharedPartId})`);
       return true;
     } else {
       consola.error(`Shared part update failed for ID: ${sharedPartId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {
@@ -986,7 +1133,7 @@ async function publishAllSharedParts(type, envId, message = "updated through the
     if (!name) continue;
     await publishSharedPartByName(type, envId, name, message, deferredErrors);
   }
-  errorUtils.printSharedPartBatchErrorSummary(deferredErrors);
+  errorUtils.printSharedPartBatchErrorSummary(deferredErrors, type, envId);
   if (deferredErrors.length > 0) {
     process.exitCode = 1;
   }
@@ -1288,6 +1435,10 @@ async function getTemplateId(type, envId, templateType, handle) {
     case "accountTemplate":
       templateText = await SF.findAccountTemplateByName(type, envId, handle);
       break;
+  }
+
+  if (templateText?.dutchDisabled) {
+    return errorUtils.dutchDisabled(`${templateUtils.TEMPLATE_TYPE_NAMES[templateType]} ${handle}`, type, envId);
   }
 
   if (!templateText) {

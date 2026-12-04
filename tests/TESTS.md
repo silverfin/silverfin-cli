@@ -180,6 +180,9 @@ Source: `index.js` → `lib/templates/accountTemplate.js`
 | Function | Test | Description |
 |---|---|---|
 | `newAccountTemplate` | should create account template and store new id on success | Verifies that the API is called with the template payload, the response ID is persisted in `config.json`, and a success message is logged. |
+| `newAccountTemplate` | should store the new id under the local name when the response omits name_nl | Verifies that on a firm with Dutch disabled (no `name_nl` in the 201 response) the new ID is written to the local template's `config.json` and the success message names it (#232), and that the Dutch-disabled warning is logged. |
+| `newAccountTemplate` | should stop with the enable-Dutch message instead of creating a duplicate when Dutch is disabled | Verifies that when the lookup reports Dutch disabled the create API is not called, the "enable Dutch" error names the template and the exit code is 1, since the "already exists" check cannot see a template without `name_nl` (#232). |
+| `newAccountTemplate` | should report failure and set a non-zero exit code when creation is rejected | Verifies that a create returning no response logs `creation failed` and sets `process.exitCode` to 1. |
 | `newAccountTemplate` | should skip creation when account template already exists remotely | Verifies that when the remote look-up returns an existing template the create API is not called and a warning is logged. |
 
 ---
@@ -192,6 +195,8 @@ Source: `index.js` → `lib/templates/exportFile.js`
 | `newExportFile` | should create export file and store new id on success | Verifies that the API is called, the returned ID is written to `config.json`, and a success message is logged. |
 | `newExportFile` | should store the new id under the local folder name, not the name returned by the API | Verifies that the ID is saved to the folder the export file was read from, even if the API returns a different `name_nl`. |
 | `newExportFile` | should report a failure and set exit code 1 when the API call returns no response | Verifies that an undefined response (sfApi's 400/404 path) logs an error instead of crashing, and sets `process.exitCode` to `1`. |
+| `newExportFile` | should warn about Dutch disabled when the create response omits name_nl | Verifies that a create on a Dutch-off firm with no export files yet (lookup returns `null`) still succeeds and logs the Dutch-disabled warning (#232). |
+| `newExportFile` | should stop with the enable-Dutch message instead of creating a duplicate when Dutch is disabled | Verifies that when the lookup reports Dutch disabled the create API is not called, the "enable Dutch" error names the template and the exit code is 1 (#232). |
 | `newExportFile` | should skip creation when export file already exists remotely | Verifies that when the remote look-up finds an existing export file the create API is not called and a warning is logged. |
 
 ---
@@ -202,6 +207,8 @@ Source: `index.js` → `lib/templates/reconciliationText.js`
 | Function | Test | Description |
 |---|---|---|
 | `newReconciliation` | should create reconciliation and store new id on success | Verifies the reconciliation is POSTed to the API, the returned ID is stored in `config.json`, and a success message is logged. |
+| `newReconciliation` | should not warn about Dutch disabled when the create response has name_nl | Verifies that a create on a firm with Dutch enabled (`name_nl` in the 201 response) logs no Dutch-disabled warning. |
+| `newReconciliation` | should warn about Dutch disabled when the create response omits name_nl | Verifies that a create on a Dutch-off firm still succeeds and logs the Dutch-disabled warning, so a later `import-reconciliation` skip is not a surprise (#232). |
 | `newReconciliation` | should skip creation when reconciliation already exists on remote | Verifies that when a matching handle is found remotely the create API is not called and a warning is logged. |
 
 ---
@@ -223,6 +230,7 @@ Source: `index.js` → `lib/templates/accountTemplate.js`
 |---|---|---|
 | `getTemplateId` | should store the account template id and return true when found | Verifies that when the API locates the template the ID is saved in `config.json`, a success message is logged, and the function returns `true`. |
 | `getTemplateId` | should warn and return false when account template not found | Verifies that when the API returns nothing a warning is logged and the function returns `false`. |
+| `getTemplateId` | should show the enable-Dutch message and return false when Dutch is disabled | Verifies that a Dutch-disabled lookup logs the "enable Dutch" error for the account template, returns `false` and sets exit code 1 instead of writing an ID (#232). |
 
 ---
 
@@ -233,6 +241,7 @@ Source: `index.js` → `lib/templates/exportFile.js`
 |---|---|---|
 | `getTemplateId` | should store the export file id and return true when found | Verifies that the found ID is written to `config.json`, a success message is logged, and the function returns `true`. |
 | `getTemplateId` | should warn and return false when export file not found | Verifies that when the API returns nothing a warning is logged and the function returns `false`. |
+| `getTemplateId` | should show the enable-Dutch message and return false when Dutch is disabled | Verifies that a Dutch-disabled lookup logs the "enable Dutch" error for the export file, returns `false` and sets exit code 1 instead of writing an ID (#232). |
 
 ---
 
@@ -265,6 +274,7 @@ Source: `index.js` → `lib/templates/accountTemplate.js`
 | `fetchAccountTemplateById` | should log error and exit when account template not found | Verifies that an error is logged and `process.exit(1)` is called when the API returns null for the given ID. |
 | `fetchAccountTemplateByName` | should import account template when found by name | Verifies that the API is queried by name, the files are created on disk, and a success message is logged. |
 | `fetchAccountTemplateByName` | should log error and exit when account template not found by name | Verifies that an error is logged and `process.exit(1)` is called when the name look-up returns null. |
+| `fetchAccountTemplateByName` | should show the enable-Dutch message and exit when Dutch is disabled | Verifies that a Dutch-disabled lookup logs the "enable Dutch" error, calls `process.exit(1)` and imports nothing (#232). |
 
 ---
 
@@ -277,6 +287,7 @@ Source: `index.js` → `lib/templates/exportFile.js`
 | `fetchExportFileById` | should log error and exit when export file not found | Verifies that an error is logged and `process.exit(1)` is called when the API returns null for the given ID. |
 | `fetchExportFileByName` | should import export file when found by name | Verifies that the name look-up succeeds, files are created on disk, and a success message is logged. |
 | `fetchExportFileByName` | should log error and exit when export file not found by name | Verifies that an error is logged and `process.exit(1)` is called when the name look-up returns null. |
+| `fetchExportFileByName` | should show the enable-Dutch message and exit when Dutch is disabled | Verifies that a Dutch-disabled lookup logs the "enable Dutch" error, calls `process.exit(1)` and imports nothing (#232). |
 
 ---
 
@@ -290,8 +301,10 @@ Source: `index.js` → `lib/templates/reconciliationText.js`
 | `fetchReconciliationById` | should import reconciliation and create necessary files (partner, new) | Verifies that when importing from a partner environment the ID is stored under `partner_id` instead of `id` in `config.json`. |
 | `fetchReconciliationById` | should import the reconciliation and update necessary files (partner, existing) | Verifies that an existing partner reconciliation is updated and the `partner_id` mapping is preserved correctly. |
 | `fetchReconciliationById` | should handle reconciliation not found by ID | Verifies that when the API returns no data an error message is logged and `process.exit(1)` is called without creating any files. |
-| `fetchReconciliationById` | should handle API error when fetching by ID | Verifies that an API rejection is caught, an error is logged, and `process.exit(1)` is called without creating any files. |
+| `fetchReconciliationById` | should handle API error when fetching by ID | Verifies that an API rejection is caught, its message is logged through `errorHandler`, and `process.exit(1)` is called without creating any files. |
+| `fetchReconciliationById` | should report a 503 without the stack trace or a bug-report request | Verifies that an outage during an import goes through `errorHandler`: the short message names the firm, no "Please open an issue", exit 1 (#288). |
 | `fetchReconciliationByHandle` | should find reconciliation by handle remotely when not local | Verifies that when no local config exists the handle is looked up remotely and the reconciliation is then fetched by its resolved ID. |
+| `fetchReconciliationById` | should skip a reconciliation without name_nl instead of writing a config the next update would fill with the handle | Verifies that on a firm with Dutch disabled the import warns "NL must be enabled", logs no success and writes no folder, so a later update cannot overwrite the firm's Dutch name with the handle (#232). |
 
 ---
 
@@ -313,9 +326,13 @@ Source: `index.js` → `lib/templates/accountTemplate.js`
 | Function | Test | Description |
 |---|---|---|
 | `publishAccountTemplateByName` | should update account template when config and id exist | Verifies that the update API is called with the correct ID from `config.json` and a success message is logged. |
+| `publishAccountTemplateByName` | should warn about Dutch disabled once per run, not per template | Verifies that two saved updates without `name_nl` on the same firm log two successes but one Dutch-disabled warning, so it is not buried in an `--all` run (#232). |
+| `publishAccountTemplateByName` | should report success when the firm has Dutch disabled and omits name_nl | Verifies that a 201 response without `name_nl` returns `true`, logs success with the local name instead of "update failed", and warns that Dutch is disabled (#232). |
+| `publishAccountTemplateByName` | should report failure when the update request returns no response | Verifies that `false` is returned and "update failed" is logged when the API wrapper returns nothing (a handled 400/404). |
 | `publishAccountTemplateByName` | should return false when config does not exist | Verifies that the update API is not called and `false` is returned when there is no local config file. |
 | `publishAccountTemplateByName` | should return false when config has no matching firm id | Verifies that the update API is not called and `false` is returned when the config has no entry for the requested firm. |
 | `publishAccountTemplateById` | should update account template when matching local template found by id | Verifies that when a local template is matched by its remote ID the update API is called and a success message is logged. |
+| `publishAccountTemplateById` | should report success by id when the firm has Dutch disabled and omits name_nl | Verifies that a 201 response without `name_nl` returns `true`, logs success with the local name and ID, and warns that Dutch is disabled (#232). |
 | `publishAccountTemplateById` | should return false when no local account template has the given id | Verifies that when no local template matches the given ID an error is logged and `false` is returned. |
 
 ---
@@ -326,9 +343,12 @@ Source: `index.js` → `lib/templates/exportFile.js`
 | Function | Test | Description |
 |---|---|---|
 | `publishExportFileByName` | should update export file when config and id exist | Verifies the update API is called with the correct ID and a success message is logged. |
+| `publishExportFileByName` | should warn about Dutch disabled once per run, not per template | Verifies that two saved updates without `name_nl` on the same firm log two successes but one Dutch-disabled warning (#232). |
+| `publishExportFileByName` | should report success when the response omits name_nl | Verifies that success is judged on the HTTP status: a 201 without `name_nl` returns `true`, logs the local name and warns that Dutch is disabled (#232). |
 | `publishExportFileByName` | should return false when config does not exist | Verifies the update API is not called and `false` is returned when no local config is present. |
 | `publishExportFileByName` | should return false when config has no matching firm id | Verifies the update API is not called and `false` is returned when the config has no entry for the firm. |
 | `publishExportFileById` | should update export file when matching local file found by id | Verifies that the update API is called and a success message is logged when a local file is matched by its remote ID. |
+| `publishExportFileById` | should report success by id when the response omits name_nl | Verifies that a 201 without `name_nl` returns `true`, logs the local name and ID, and warns that Dutch is disabled (#232). |
 | `publishExportFileById` | should return false when no local export file has the given id | Verifies that when no local template matches the given ID an error is logged and `false` is returned. |
 
 ---
@@ -339,9 +359,11 @@ Source: `index.js` → `lib/templates/reconciliationText.js`
 | Function | Test | Description |
 |---|---|---|
 | `publishReconciliationByHandle` | should update reconciliation when config and id exist | Verifies the update API is called with the correct ID derived from `config.json` and a success message is logged. |
+| `publishReconciliationByHandle` | should warn about Dutch disabled when the response omits name_nl | Verifies the update still counts as a success and the Dutch-disabled warning is logged when the response has no `name_nl` (#232). |
 | `publishReconciliationByHandle` | should return false when config file does not exist | Verifies the update API is not called and `false` is returned when there is no local config. |
 | `publishReconciliationByHandle` | should return false when config has no matching firm id | Verifies the update API is not called and `false` is returned when the config lacks an entry for the requested firm. |
 | `publishReconciliationById` | should update reconciliation when matching handle found by ID | Verifies the update API is called with the correct ID and a success message is logged when a local template is resolved from the given ID. |
+| `publishReconciliationById` | should warn about Dutch disabled by id when the response omits name_nl | Verifies the update by ID still counts as a success and the Dutch-disabled warning is logged when the response has no `name_nl` (#232). |
 | `publishReconciliationById` | should return false when no local template has the given id | Verifies that when no local template matches the ID an error is logged and `false` is returned. |
 
 ---
@@ -435,7 +457,9 @@ Source: `lib/api/sfApi.js`
 | `findReconciliationTextByHandle` | should return null when list is empty (not found) | Verifies that when the list is empty `null` is returned. |
 | `findReconciliationTextByHandle` | should skip partner templates (marketplace_template_id is not null) | Verifies that templates with a non-null `marketplace_template_id` are not returned even when the handle matches. |
 | `updateReconciliationText` | should POST to update reconciliation and return response | Verifies that a POST to `reconciliations/:id` returns the updated reconciliation. |
-| `updateReconciliationText` | should call responseErrorHandler on 422 error | Verifies that a 422 response invokes `responseErrorHandler`. |
+| `updateReconciliationText` | should return the 422 response instead of exiting so the caller can name the template | Verifies that a 422 bypasses `responseErrorHandler` (which exits) and the error response, with its field errors, is returned. |
+| `updateReconciliationText` | should still return undefined for a 404, as responseErrorHandler does | Verifies that a non-422 failure keeps the `responseErrorHandler` behaviour. |
+| `updateSharedPart` / `updateExportFile` / `updateAccountTemplate` | should return the 422 response instead of exiting | Verifies that the other three update calls return a 422 response rather than exiting. |
 | `readSharedParts` | should GET shared_parts list and return response | Verifies that a GET to `shared_parts` returns the full list response. |
 | `readSharedPartById` | should GET shared part by id and return response | Verifies that a GET to `shared_parts/:id` returns the expected shared part object. |
 | `findSharedPartByName` | should find shared part by name | Verifies that the matching shared part is returned when its name is found in the list. |
@@ -448,12 +472,22 @@ Source: `lib/api/sfApi.js`
 | `updateExportFile` | should POST to update export file and return response | Verifies that a POST to `export_files/:id` returns the updated export file. |
 | `findExportFileByName` | should find export file by name_nl | Verifies that the matching export file is returned when its `name_nl` is found in the list. |
 | `findExportFileByName` | should return null when list is empty | Verifies that `null` is returned when the list API returns an empty array. |
+| `findExportFileByName` | should not match a locale name when the export file has a different name_nl | Verifies that an entry carrying a `name_nl` is matched on it only, never on a locale name. |
+| `findExportFileByName` | should report Dutch disabled when the firm returns an entry without name_nl | Verifies that a list entry without `name_nl` returns `{ dutchDisabled: true }` instead of a guess, so callers can show the "enable Dutch" message (#232). |
+| `findExportFileByName` | should report Dutch disabled for a blank name_nl too | Verifies that an empty `name_nl` counts as missing (#232). |
+| `findExportFileByName` | should find the export file when another entry on the page has a blank name_nl | Verifies that the name is matched before the Dutch check, so one entry without `name_nl` does not hide a export file on the same page (#232). |
+| `findExportFileByName` | should not report Dutch disabled when some entries on the page have a name_nl | Verifies that Dutch disabled is only reported when no entry on the page has a `name_nl`; otherwise the lookup moves on and returns `null` when nothing matches. |
 | `createAccountTemplate` | should POST to account_templates and return response | Verifies that a POST to `account_templates` returns the created account template. |
 | `readAccountTemplates` | should GET account_templates list and return data | Verifies that a GET to `account_templates` returns an array. |
 | `readAccountTemplateById` | should GET account template by id and return data | Verifies that a GET to `account_templates/:id` returns the expected account template object. |
 | `updateAccountTemplate` | should POST to update account template and return response | Verifies that a POST to `account_templates/:id` returns the updated account template. |
 | `findAccountTemplateByName` | should find account template by name_nl | Verifies that the matching account template is returned when its `name_nl` is found in the list. |
 | `findAccountTemplateByName` | should return null when list is empty | Verifies that `null` is returned when the list API returns an empty array. |
+| `findAccountTemplateByName` | should not match a locale name when the account template has a different name_nl | Verifies that an entry carrying a `name_nl` is matched on it only, never on a locale name. |
+| `findAccountTemplateByName` | should report Dutch disabled when the firm returns an entry without name_nl | Verifies that a list entry without `name_nl` returns `{ dutchDisabled: true }` instead of a guess, so callers can show the "enable Dutch" message (#232). |
+| `findAccountTemplateByName` | should report Dutch disabled for a blank name_nl too | Verifies that an empty `name_nl` counts as missing (#232). |
+| `findAccountTemplateByName` | should find the account template when another entry on the page has a blank name_nl | Verifies that the name is matched before the Dutch check, so one entry without `name_nl` does not hide a account template on the same page (#232). |
+| `findAccountTemplateByName` | should not report Dutch disabled when some entries on the page have a name_nl | Verifies that Dutch disabled is only reported when no entry on the page has a `name_nl`; otherwise the lookup moves on and returns `null` when nothing matches. |
 | `runCompanyDataCopier` | should POST to the firm-scoped company_data_copier/run route with the attributes and return the response | Verifies that the Data Copier attributes are POSTed to the relative `company_data_copier/run` path on the firm-scoped `/api/v4/f/:id` baseURL (not an absolute public-v3 URL) and the response is returned. |
 | `runCompanyDataCopier` | should delegate to the error handler on failure | Verifies that a non-2xx, non-422 response is routed through `responseErrorHandler`. |
 | `runCompanyDataCopier` | should return the 422 response instead of exiting so the caller can explain it | Verifies that a 422 bypasses `responseErrorHandler` (which exits) and the error response is returned to the caller. |
@@ -706,7 +740,11 @@ Source: `lib/utils/apiUtils.js`
 | `responseErrorHandler` | should log error and call process.exit(1) for 422 response (then rethrows since exit is mocked) | Verifies that a 422 logs an error, calls `process.exit(1)`, and then rethrows. |
 | `responseErrorHandler` | should log debug and NOT call process.exit for 401 response (rethrows after logging) | Verifies that a 401 logs a debug message and rethrows without exiting the process. |
 | `responseErrorHandler` | should log error and call process.exit for 403 response (then rethrows since exit is mocked) | Verifies that a 403 logs an error, calls `process.exit(1)`, and then rethrows. |
+| `responseErrorHandler` | should name the %s a 403 was returned for | Verifies that the 403 message names the firm (`X-Firm-ID` header) or partner (`partner_id` param) of the request. |
 | `responseErrorHandler` | should rethrow error when there is no response property (unhandled error) | Verifies that errors without an HTTP response (e.g. network errors) are rethrown without exiting. |
+| `validationErrorHandler` | should return the 422 response without logging an error or exiting | Verifies that a 422 is returned to the caller unlogged and the process keeps running. |
+| `validationErrorHandler` | should hand any other status to responseErrorHandler | Verifies that a 404 is logged and returns `undefined`, as `responseErrorHandler` does. |
+| `validationErrorHandler` | should rethrow a network error | Verifies that an error without an HTTP response is rethrown. |
 | `checkAuthorizePartners` | should call firmCredentials.getPartnerCredentials and return its result | Verifies that `checkAuthorizePartners` delegates to `firmCredentials.getPartnerCredentials` and returns its result. |
 
 ---
@@ -740,6 +778,9 @@ Source: `lib/utils/errorUtils.js`
 | `missingHandle` | should suggest the command which lists the handles available | Verifies that the caller's command is printed as the next step. |
 | `missingHandle` | should ask for a valid handle when no command is suggested | Verifies that the user is still told what to do when the caller offers no command. |
 | `missingHandle` | should return false | Verifies that the caller decides what happens next. |
+| `missing*Id` | %s names the %s field and prints the get-…-id hint | Verifies that each template type points at the field its folder is named after (`handle`, `name` or `name_nl`), prints its own `get-…-id` command, and returns `false`. |
+| `missing*Id` | sends both get-…-id commands to the %s the update was sent to | Verifies that the hint appends `--partner <id>` or `--firm <id>` to both commands, so the ID is fetched for the same target the retried update uses. |
+| `missing*Id` | leaves the target out when none is known | Verifies that the hint has no `--firm`/`--partner` option when the caller passes no firm or partner. |
 | `invalidHandleFormat` | should name the handle and the label | Verifies that the rejected handle appears in the message. |
 | `invalidHandleFormat` | should say what a handle cannot contain | Verifies that the message explains why the handle cannot be used as a file name. |
 | `invalidHandleFormat` | should suggest the command which lists the handles available | Verifies that the caller's command is printed as the next step. |
@@ -747,6 +788,22 @@ Source: `lib/utils/errorUtils.js`
 | `invalidHandleFormat` | should return false | Verifies that the caller decides what happens next. |
 | `noWorkflowsStored` | should point at the workflows folder fsUtils reads from | Verifies that the folder named in the message comes from `lib/utils/constants.js`, so it cannot drift from the folder `fsUtils` reads. |
 | `unparsableWorkflow` | should point at the workflow file inside that folder | Verifies that the file path offered to the user is built from the same shared constant. |
+| `errorHandler` | reports a 5xx with its status and firm, without asking for a bug report | Verifies that a server error reaching the funnel names the status and firm, exits 1 and prints no "Please open an issue". |
+| `apiUnavailable` | names the partner of a partner request | Verifies that a partner request is attributed to its `partner_id`. |
+| `apiUnavailable` | suggests retrying a 5xx | Verifies that the next step for a server error is to run the command again. |
+| `apiUnavailable` | reports the network error code %p and points at the connection | Verifies that `ENOTFOUND`, `ECONNRESET`, `ECONNABORTED` and `ERR_NETWORK` are named with the firm and a hint to check the connection, VPN or proxy, exiting 1. |
+| `apiUnavailable` | keeps the stack trace for --verbose, and never the error itself | Verifies that only `error.stack` goes to debug output, so the access token in the request config is never logged. |
+| `apiUnavailable` | prints no stack trace without --verbose | Verifies that nothing is written to stderr outside consola. |
+| `apiUnavailable` | reports a 429 as temporary, without asking for a bug report | Verifies that a rate-limited request gets the short "rate limited" line and a wait-and-retry hint, exits 1 and prints no bug-report block or stack, on imports and updates alike. |
+| `apiUnavailable` | leaves an unhandled 4xx alone | Verifies that a 409 is still reported as a CLI bug. |
+| `apiUnavailable` | leaves an error that is not from axios alone | Verifies that a non-axios `ECONNRESET` is not mistaken for an API failure. |
+| `apiUnavailable` | is checked by uncaughtErrors | Verifies that an unhandled rejection reaching `uncaughtErrors` directly gets the same short message. |
+| `uncaughtErrors` | prints %s instead of exiting silently, exit 1 | Verifies that a thrown string, an object with a `message`, a plain object and `undefined`, none of which has a stack, are printed before the exit. |
+| `uncaughtErrors` | reaches it through errorHandler, as the import catch sites do | Verifies that a thrown string passed to `errorHandler` is printed, not swallowed. |
+| `apiUnavailable` | leaves a request that was never sent alone | Verifies that an axios error without `error.request` (bad URL, unsupported protocol, cancelled call) is still reported as a CLI bug, not as a network problem. |
+| `apiUnavailable` | names the host of a plain request instead of blaming the Silverfin API | Verifies that a request without a `baseURL` (e.g. a presigned download) is attributed to its host. |
+| `apiUnavailable` | keeps the Silverfin API wording for a request with a baseURL | Verifies that requests through the API instances still say "The Silverfin API". |
+| `apiUnavailable` | suggests --verbose only when it is off | Verifies that the `--verbose` hint is printed at the default level and left out at debug level. |
 
 ---
 
@@ -887,8 +944,10 @@ Source: `lib/utils/templateUtils.js`
 | `missingLiquidCode` | should return true and not throw for null template | Verifies that passing `null` as the template returns `true` with a warning rather than throwing. |
 | `missingNameNL` | should return false when template has name_nl | Verifies that `false` is returned when `name_nl` is present and non-empty. |
 | `missingNameNL` | should return true and warn when name_nl is missing but name_en is present | Verifies that `true` is returned and a warning is logged when `name_nl` is null. |
+| `missingNameNL` | should set exit code 1 when it skips, so a skipped import does not exit 0 | Verifies that `process.exitCode` is set to 1 when a template is skipped for a missing `name_nl`, so a CI import on a Dutch-off firm fails instead of going green having written nothing (#232). |
 | `missingNameNL` | should return true and warn when all names are missing | Verifies that `true` is returned and a warning is logged when both `name_nl` and `name_en` are empty. |
 | `missingNameNL` | should return true and warn when template is empty object | Verifies that `true` is returned and a warning is logged when the template object has no name fields at all. |
+| `missingNameNL` | should name a reconciliation by its handle when it warns | Verifies that the warning labels the template with its `handle` when there is one, so a skipped reconciliation import is recognisable (#232). |
 
 ---
 
@@ -1022,27 +1081,31 @@ Source: `index.js` (toolkit)
 |---|---|---|
 | `publishReconciliationById` | should successfully update reconciliation by ID when matching template found | Verifies that `findHandleByID` resolves the handle, `ReconciliationText.read` builds the payload, `updateReconciliationText` is called, and `true` is returned. |
 | `publishReconciliationById` | should return false when no template found with matching ID | Verifies that an error message is logged and `false` is returned when `findHandleByID` returns `undefined`. |
+| `publishReconciliationById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishReconciliationById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishReconciliationById` | should handle partner type correctly | Verifies that partner updates include `version_significant_change: false` in the payload. |
-| `publishReconciliationById` | should return false when template reading fails | Verifies that `undefined` is returned when `ReconciliationText.read` returns `null`. |
 | `publishReconciliationById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when `updateReconciliationText` returns `null`. |
 | `publishReconciliationById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler` without rethrowing. |
 | `publishReconciliationById` | should use default message when none provided | Verifies that the default `"Updated with the Silverfin CLI"` version comment is used when no message is provided. |
 | `publishExportFileById` | should successfully update export file by ID when matching template found | Verifies that the export file is updated via the API and `true` is returned. |
 | `publishExportFileById` | should return false when no template found with matching ID | Verifies that an error is logged and `false` is returned when no local template matches the ID. |
-| `publishExportFileById` | should return false when template reading fails | Verifies that `undefined` is returned when `ExportFile.read` returns `null`. |
+| `publishExportFileById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishExportFileById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishExportFileById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when the update API returns `null`. |
 | `publishExportFileById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler`. |
 | `publishExportFileById` | should use default message when none provided | Verifies that the default version comment is used when no message argument is passed. |
 | `publishAccountTemplateById` | should successfully update account template by ID when matching template found | Verifies that mapping ranges are filtered to the current env type, the update API is called, and `true` is returned. |
 | `publishAccountTemplateById` | should return false when no template found with matching ID | Verifies that an error is logged and `false` is returned when no local template matches the ID. |
+| `publishAccountTemplateById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishAccountTemplateById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishAccountTemplateById` | should handle partner type correctly | Verifies that for partner updates only partner mapping ranges are included and `version_significant_change: false` is set. |
-| `publishAccountTemplateById` | should return false when template reading fails | Verifies that `undefined` is returned when `AccountTemplate.read` returns `null`. |
 | `publishAccountTemplateById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when the update API returns `null`. |
 | `publishAccountTemplateById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler`. |
 | `publishAccountTemplateById` | should use default message when none provided | Verifies that the default version comment is used and firm-type mapping ranges are included. |
 | `publishSharedPartById` | should successfully update shared part by ID when matching template found | Verifies the full update flow succeeds and returns `true`. |
 | `publishSharedPartById` | should return false when no template found with matching ID | Verifies that an error is logged and `false` is returned when no local template matches the ID. |
-| `publishSharedPartById` | should return false when template reading fails | Verifies that `undefined` is returned when `SharedPart.read` returns `null`. |
+| `publishSharedPartById` | should return false and set a failing exit code when template reading returns null | Verifies that a template `read()` skips returns `false` and sets exit code 1, so a single `--id` update isn't read as pushed (#289). |
+| `publishSharedPartById` | fails the run when no local template has the ID (publish*ById exit codes) | Verifies that exit code 1 is set when no local template has the given ID (#289). |
 | `publishSharedPartById` | should return false when API call fails | Verifies that an error is logged and `false` is returned when the update API returns `null`. |
 | `publishSharedPartById` | should handle exceptions gracefully | Verifies that a thrown exception is passed to `errorHandler`. |
 | `publishSharedPartById` | should use default message when none provided | Verifies that the default version comment is used when no message is passed. |

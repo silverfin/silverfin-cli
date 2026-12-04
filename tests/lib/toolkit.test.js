@@ -92,13 +92,19 @@ describe("Toolkit", () => {
       });
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       ReconciliationText.read.mockResolvedValue(null);
 
       const result = await toolkit.publishReconciliationById(mockType, mockEnvId, mockReconciliationId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(ReconciliationText.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateReconciliationText).not.toHaveBeenCalled();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -161,6 +167,7 @@ describe("Toolkit", () => {
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       ExportFile.read.mockResolvedValue(mockTemplate);
       const mockResponse = {
+        status: 201,
         data: {
           name_nl: "Test Export File",
         },
@@ -187,13 +194,19 @@ describe("Toolkit", () => {
       expect(result).toBe(false);
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       ExportFile.read.mockResolvedValue(null);
 
       const result = await toolkit.publishExportFileById(mockType, mockEnvId, mockExportFileId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(ExportFile.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateExportFile).not.toHaveBeenCalled();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -225,6 +238,7 @@ describe("Toolkit", () => {
       ExportFile.read.mockResolvedValue(mockTemplate);
 
       const mockResponse = {
+        status: 201,
         data: {
           name_nl: "Test Export File",
         },
@@ -260,6 +274,7 @@ describe("Toolkit", () => {
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       AccountTemplate.read.mockResolvedValue(mockTemplate);
       const mockResponse = {
+        status: 201,
         data: {
           name_nl: "Test Account Template",
         },
@@ -299,6 +314,7 @@ describe("Toolkit", () => {
       });
 
       const mockResponse = {
+        status: 201,
         data: {
           name_nl: "Test Account Template",
         },
@@ -315,13 +331,19 @@ describe("Toolkit", () => {
       });
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       AccountTemplate.read.mockResolvedValue(null);
 
       const result = await toolkit.publishAccountTemplateById(mockType, mockEnvId, mockAccountTemplateId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(AccountTemplate.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateAccountTemplate).not.toHaveBeenCalled();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -353,6 +375,7 @@ describe("Toolkit", () => {
       AccountTemplate.read.mockResolvedValue(mockTemplate);
 
       const mockResponse = {
+        status: 201,
         data: {
           name_nl: "Test Account Template",
         },
@@ -411,13 +434,19 @@ describe("Toolkit", () => {
       expect(result).toBe(false);
     });
 
-    it("should return undefined when template reading returns null", async () => {
+    it("should return false and set a failing exit code when template reading returns null", async () => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
       fsUtils.findHandleByID.mockReturnValue(mockHandle);
       SharedPart.read.mockResolvedValue(null);
 
       const result = await toolkit.publishSharedPartById(mockType, mockEnvId, mockSharedPartId, mockMessage);
 
-      expect(result).toBeUndefined();
+      expect(SharedPart.read).toHaveBeenCalledWith(mockHandle);
+      expect(SF.updateSharedPart).not.toHaveBeenCalled();
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
 
     it("should return false when API call fails", async () => {
@@ -487,7 +516,9 @@ describe("Toolkit", () => {
       SF.readReconciliationTextById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchReconciliationById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchReconciliationById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -539,7 +570,9 @@ describe("Toolkit", () => {
       SF.findReconciliationTextByHandle.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchReconciliationByHandle(mockType, mockEnvId, mockHandle)).rejects.toThrow("exit");
+      await toolkit.fetchReconciliationByHandle(mockType, mockEnvId, mockHandle);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -724,7 +757,9 @@ describe("Toolkit", () => {
       SF.readExportFileById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchExportFileById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchExportFileById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -766,7 +801,7 @@ describe("Toolkit", () => {
       fsUtils.readConfig.mockReturnValue({ id: { 100: 2201 }, partner_id: {} });
       fsUtils.getTemplateId.mockReturnValue(2201);
       ExportFile.read.mockResolvedValue(mockTemplate);
-      SF.updateExportFile.mockResolvedValue({ data: { name_nl: mockName } });
+      SF.updateExportFile.mockResolvedValue({ status: 201, data: { name_nl: mockName } });
 
       const result = await toolkit.publishExportFileByName(mockType, mockEnvId, mockName);
 
@@ -835,7 +870,9 @@ describe("Toolkit", () => {
       SF.readAccountTemplateById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchAccountTemplateById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchAccountTemplateById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -877,7 +914,7 @@ describe("Toolkit", () => {
       fsUtils.readConfig.mockReturnValue({ id: { 100: 1101 }, partner_id: {} });
       fsUtils.getTemplateId.mockReturnValue(1101);
       AccountTemplate.read.mockResolvedValue(mockTemplate);
-      SF.updateAccountTemplate.mockResolvedValue({ data: { name_nl: mockName } });
+      SF.updateAccountTemplate.mockResolvedValue({ status: 201, data: { name_nl: mockName } });
 
       const result = await toolkit.publishAccountTemplateByName(mockType, mockEnvId, mockName);
 
@@ -1035,7 +1072,9 @@ describe("Toolkit", () => {
       SF.readSharedPartById.mockResolvedValue(null);
       const exitSpy = jest.spyOn(process, "exit").mockImplementation(() => { throw new Error("exit"); });
 
-      await expect(toolkit.fetchSharedPartById(mockType, mockEnvId, mockId)).rejects.toThrow("exit");
+      await toolkit.fetchSharedPartById(mockType, mockEnvId, mockId);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
 
       expect(consola.error).toHaveBeenCalled();
       exitSpy.mockRestore();
@@ -1213,7 +1252,7 @@ describe("Toolkit", () => {
       fsUtils.readConfig.mockReturnValue({ id: { 100: 2201 }, partner_id: {} });
       fsUtils.getTemplateId.mockReturnValue(2201);
       ExportFile.read.mockResolvedValue({ name_nl: "export_1", text: "liquid" });
-      SF.updateExportFile.mockResolvedValue({ data: { name_nl: "export_1" } });
+      SF.updateExportFile.mockResolvedValue({ status: 201, data: { name_nl: "export_1" } });
 
       await toolkit.publishAllExportFiles("firm", "100");
 
@@ -1272,7 +1311,7 @@ describe("Toolkit", () => {
       fsUtils.readConfig.mockReturnValue({ id: { 100: 1101 }, partner_id: {} });
       fsUtils.getTemplateId.mockReturnValue(1101);
       AccountTemplate.read.mockResolvedValue({ name_nl: "account_1", text: "liquid", mapping_list_ranges: [] });
-      SF.updateAccountTemplate.mockResolvedValue({ data: { name_nl: "account_1" } });
+      SF.updateAccountTemplate.mockResolvedValue({ status: 201, data: { name_nl: "account_1" } });
 
       await toolkit.publishAllAccountTemplates("firm", "100");
 
@@ -1644,6 +1683,60 @@ describe("Toolkit", () => {
 
       expect(consola.warn).toHaveBeenCalledWith(`Firm 100 not found.`);
       expect(result).toBe(false);
+    });
+  });
+
+  describe("publish*ById exit codes", () => {
+    it.each(["publishReconciliationById", "publishExportFileById", "publishAccountTemplateById", "publishSharedPartById"])(
+      "%s fails the run when no local template has the ID",
+      async (fn) => {
+        const originalExitCode = process.exitCode;
+        process.exitCode = undefined;
+        fsUtils.findHandleByID.mockReturnValue(undefined);
+
+        const result = await toolkit[fn]("firm", "1001", 123, "msg");
+
+        expect(fsUtils.findHandleByID).toHaveBeenCalledWith("firm", "1001", expect.any(String), 123);
+        expect(SF.updateReconciliationText).not.toHaveBeenCalled();
+        expect(SF.updateExportFile).not.toHaveBeenCalled();
+        expect(SF.updateAccountTemplate).not.toHaveBeenCalled();
+        expect(SF.updateSharedPart).not.toHaveBeenCalled();
+        expect(result).toBe(false);
+        expect(process.exitCode).toBe(1);
+        process.exitCode = originalExitCode;
+      }
+    );
+  });
+
+  // A 404 or 400 on the update: responseErrorHandler logs it and returns undefined (#296)
+  describe("single update rejected with a 404 or 400", () => {
+    const template = { handle: "tpl", name: "tpl", name_nl: "tpl", text: "liquid" };
+
+    it.each([
+      ["publishReconciliationByHandle", () => ReconciliationText.read, "updateReconciliationText"],
+      ["publishReconciliationById", () => ReconciliationText.read, "updateReconciliationText"],
+      ["publishExportFileByName", () => ExportFile.read, "updateExportFile"],
+      ["publishExportFileById", () => ExportFile.read, "updateExportFile"],
+      ["publishAccountTemplateByName", () => AccountTemplate.read, "updateAccountTemplate"],
+      ["publishAccountTemplateById", () => AccountTemplate.read, "updateAccountTemplate"],
+      ["publishSharedPartByName", () => SharedPart.read, "updateSharedPart"],
+      ["publishSharedPartById", () => SharedPart.read, "updateSharedPart"],
+    ])("%s fails the run", async (fn, readMock, update) => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ id: { 1001: 123 }, partner_id: {} });
+      fsUtils.getTemplateId.mockReturnValue(123);
+      fsUtils.findHandleByID.mockReturnValue("tpl");
+      readMock().mockResolvedValue(template);
+      SF[update].mockResolvedValue(undefined);
+
+      const result = await toolkit[fn]("firm", "1001", fn.endsWith("ById") ? 123 : "tpl", "msg");
+
+      expect(SF[update]).toHaveBeenCalledWith("firm", "1001", 123, expect.any(Object));
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
     });
   });
 });

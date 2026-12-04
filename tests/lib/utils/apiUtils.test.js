@@ -186,11 +186,66 @@ describe("apiUtils", () => {
       expect(mockExit).toHaveBeenCalledWith(1);
     });
 
+    it.each([
+      ["firm", { headers: { "X-Firm-ID": "12345" } }, "for firm 12345"],
+      ["partner", { params: { partner_id: "77" } }, "for partner 77"],
+    ])("should name the %s a 403 was returned for", async (_label, requestConfig, expected) => {
+      const error = {
+        config: requestConfig,
+        response: { status: 403, statusText: "Forbidden", config: requestConfig, data: {} },
+      };
+
+      await expect(apiUtils.responseErrorHandler(error)).rejects.toMatchObject({ response: { status: 403 } });
+
+      expect(consola.consola.error).toHaveBeenCalledWith(`Error (403): Forbidden access ${expected}. Terminating process`);
+    });
+
     it("should rethrow error when there is no response property (unhandled error)", async () => {
       const error = new Error("Network error");
 
       await expect(apiUtils.responseErrorHandler(error)).rejects.toThrow("Network error");
       expect(mockExit).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── validationErrorHandler ───────────────────────────────────────────────
+
+  describe("validationErrorHandler", () => {
+    it("should return the 422 response without logging an error or exiting", async () => {
+      const error = {
+        response: {
+          status: 422,
+          statusText: "Unprocessable Entity",
+          config: { method: "POST", url: "/api/test" },
+          data: { name_nl: ["can't be blank"] },
+        },
+      };
+
+      const result = await apiUtils.validationErrorHandler(error);
+
+      expect(result).toBe(error.response);
+      expect(consola.error).not.toHaveBeenCalled();
+      expect(mockExit).not.toHaveBeenCalled();
+    });
+
+    it("should hand any other status to responseErrorHandler", async () => {
+      const error = {
+        response: {
+          status: 404,
+          statusText: "Not Found",
+          config: { method: "POST", url: "/api/test" },
+          data: { error: "not found" },
+        },
+      };
+
+      const result = await apiUtils.validationErrorHandler(error);
+
+      expect(result).toBeUndefined();
+      expect(consola.error).toHaveBeenCalled();
+    });
+
+    it("should rethrow a network error", async () => {
+      await expect(apiUtils.validationErrorHandler(new Error("Network error"))).rejects.toThrow("Network error");
     });
   });
 
