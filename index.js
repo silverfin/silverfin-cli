@@ -203,6 +203,7 @@ async function publishReconciliationByHandle(
         deferredErrors.push({ kind: "update_failed", handle });
       } else {
         consola.error(`Reconciliation update failed: ${handle}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -270,6 +271,7 @@ async function publishReconciliationById(type, envId, reconciliationId, message 
       return true;
     } else {
       consola.error(`Reconciliation update failed for ID: ${reconciliationId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {
@@ -480,6 +482,7 @@ async function publishExportFileByName(
         deferredErrors.push({ kind: "update_failed", name });
       } else {
         consola.error(`Export file update failed: ${name}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -546,6 +549,7 @@ async function publishExportFileById(type, envId, exportFileId, message = "Updat
       return true;
     } else {
       consola.error(`Export file update failed for ID: ${exportFileId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {
@@ -761,6 +765,7 @@ async function publishAccountTemplateByName(
         deferredErrors.push({ kind: "update_failed", name });
       } else {
         consola.error(`Account template update failed: ${name}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -833,6 +838,7 @@ async function publishAccountTemplateById(type, envId, accountTemplateId, messag
       return true;
     } else {
       consola.error(`Account template update failed for ID: ${accountTemplateId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {
@@ -1046,6 +1052,7 @@ async function publishSharedPartByName(
         deferredErrors.push({ kind: "update_failed", name });
       } else {
         consola.error(`Shared part update failed: ${name}`);
+        process.exitCode = 1;
       }
       return false;
     }
@@ -1111,6 +1118,7 @@ async function publishSharedPartById(type, envId, sharedPartId, message = "Updat
       return true;
     } else {
       consola.error(`Shared part update failed for ID: ${sharedPartId} in ${type} ${envId}`);
+      process.exitCode = 1;
       return false;
     }
   } catch (error) {

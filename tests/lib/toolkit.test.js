@@ -1707,4 +1707,36 @@ describe("Toolkit", () => {
       }
     );
   });
+
+  // A 404 or 400 on the update: responseErrorHandler logs it and returns undefined (#296)
+  describe("single update rejected with a 404 or 400", () => {
+    const template = { handle: "tpl", name: "tpl", name_nl: "tpl", text: "liquid" };
+
+    it.each([
+      ["publishReconciliationByHandle", () => ReconciliationText.read, "updateReconciliationText"],
+      ["publishReconciliationById", () => ReconciliationText.read, "updateReconciliationText"],
+      ["publishExportFileByName", () => ExportFile.read, "updateExportFile"],
+      ["publishExportFileById", () => ExportFile.read, "updateExportFile"],
+      ["publishAccountTemplateByName", () => AccountTemplate.read, "updateAccountTemplate"],
+      ["publishAccountTemplateById", () => AccountTemplate.read, "updateAccountTemplate"],
+      ["publishSharedPartByName", () => SharedPart.read, "updateSharedPart"],
+      ["publishSharedPartById", () => SharedPart.read, "updateSharedPart"],
+    ])("%s fails the run", async (fn, readMock, update) => {
+      const originalExitCode = process.exitCode;
+      process.exitCode = undefined;
+      fsUtils.configExists.mockReturnValue(true);
+      fsUtils.readConfig.mockReturnValue({ id: { 1001: 123 }, partner_id: {} });
+      fsUtils.getTemplateId.mockReturnValue(123);
+      fsUtils.findHandleByID.mockReturnValue("tpl");
+      readMock().mockResolvedValue(template);
+      SF[update].mockResolvedValue(undefined);
+
+      const result = await toolkit[fn]("firm", "1001", fn.endsWith("ById") ? 123 : "tpl", "msg");
+
+      expect(SF[update]).toHaveBeenCalledWith("firm", "1001", 123, expect.any(Object));
+      expect(result).toBe(false);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
+    });
+  });
 });
