@@ -165,6 +165,8 @@ Source: `bin/cli.js` (Commander program)
 | the other ids accepted on the command line reports an empty sampler id rather than asking for a template | Verifies that `--id ''` is reported as an invalid id: being falsy, it used to skip the check inside the `if (options.id)` branch and fall through to the "specify at least one template" message. |
 | ids on the commands which store credentials %s reports an id which is not a number | Verifies that `config --set-firm`, `--update-name`, `--refresh-token`, `--refresh-partner-token` and `authorize-partner` reject a bad id. Runs against a throwaway `HOME` so nothing reaches the developer's own credentials file. |
 | ids on the commands which store credentials does not store a firm id which was rejected | Verifies that `config --set-firm` checks before writing, so a bad id cannot be persisted and then be rejected by every command which reads it back. |
+| ids on the commands which store credentials %s reports an empty id instead of exiting 0 | Verifies that the four `config` id options report `""` (an unset variable) as an invalid id. They used to be guarded on truthiness, so the empty value skipped the check and the command exited 0 having done nothing. |
+| ids on the commands which store credentials %s without a stored default firm says no firm id was given | Verifies that `config -n` and `config -r`, which fall back to the default firm, name the missing default instead of reporting Commander's `true` as the firm id "true". |
 | silverfin company-data-copier exit codes exits 1 on an invalid source company id | Verifies a non-integer `--source-company-id` terminates the process with exit code 1. |
 | silverfin company-data-copier exit codes exits 1 on an invalid source ledger id | Verifies a non-integer `--source-ledger-ids` value terminates the process with exit code 1. |
 | silverfin company-data-copier exit codes exits 1 when a required option is missing | Verifies Commander's required-option check terminates the process with exit code 1. |
@@ -599,6 +601,8 @@ Source: `lib/cli/utils.js`
 | `runCommandChecks` | should let a numeric partner id through and return the command settings | Verifies that a valid partner id is unaffected by the new check. |
 | `runCommandChecks` | should not check the default firm id when the command runs against a partner | Verifies that a padded default firm id stored before ids were checked does not block partner commands, which never read it. |
 | `runCommandChecks` | should stop the command when the partner id is empty, rather than falling back to the default firm | Verifies that an unset `$PARTNER` is reported instead of sending the command to the default firm. |
+| `checkFirmIdGiven` | should stop the command when the option was used without a value | Verifies that Commander's `true` (no value and no default firm to preset) is reported through `errorUtils.missingDefaultFirmId` and stops the command. |
+| `checkFirmIdGiven` | should let the value %p through | Verifies that any actual value passes, leaving its format to `checkNumericIdFormat`. |
 | `checkUniqueOption` | should return true when exactly one unique option is used | Verifies that `true` is returned and no error is logged when exactly one of the mutually exclusive options is set. |
 | `checkUniqueOption` | should call process.exit(1) when none of the unique options are used | Verifies that an error is logged and `process.exit(1)` is called when none of the required options are present. |
 | `checkUniqueOption` | should call process.exit(1) when more than one unique option is used | Verifies that an error about incompatible options is logged and `process.exit(1)` is called when multiple exclusive options are set. |
@@ -755,6 +759,9 @@ Source: `lib/utils/errorUtils.js`
 | `invalidNumericId` | should not suggest an unpadded id when the value is not a padded number | Verifies that ordinary typos still get the unset-variable hint instead of a meaningless suggestion. |
 | `invalidNumericId` | should not suggest an unpadded id for %p | Verifies that `0` and `000` produce no suggestion, since no positive id is hiding in them. |
 | `invalidNumericId` | should return false | Verifies that the caller decides what happens next. |
+| `missingDefaultFirmId` | should name the option and say no default firm id is stored | Verifies that the user learns which option needed a firm id and why none was used. |
+| `missingDefaultFirmId` | should suggest passing a firm id or storing a default | Verifies that both ways forward are printed as commands. |
+| `missingDefaultFirmId` | should return false | Verifies that the caller decides what happens next. |
 | `invalidDateFormat` | should name the date and the format expected | Verifies that the rejected date and `YYYY-MM-DD` both appear in the message. |
 | `invalidDateFormat` | should return false | Verifies that the caller decides what happens next. |
 | `impossibleDate` | should name the date and say it is not a real one | Verifies that a well-formed but non-existent date is distinguished from a malformed one. |

@@ -13,6 +13,7 @@ jest.mock("../../../lib/utils/errorUtils", () => ({
   invalidNumericId: jest.fn(),
   invalidDateFormat: jest.fn(),
   impossibleDate: jest.fn(),
+  missingDefaultFirmId: jest.fn(),
 }));
 // Mock prompt-sync so no interactive prompts run in tests
 jest.mock("prompt-sync", () => () => jest.fn());
@@ -197,6 +198,24 @@ describe("cli/utils", () => {
     it("should pass the label on to the error message", () => {
       cliUtils.checkNumericIdFormat("abc", "partner id");
       expect(errorUtils.invalidNumericId).toHaveBeenCalledWith("abc", "partner id");
+    });
+  });
+
+  // ─── checkFirmIdGiven ──────────────────────────────────────────────────────
+
+  describe("checkFirmIdGiven", () => {
+    // Commander gives true for "config -n" when no default firm id is stored to preset it with
+    it("should stop the command when the option was used without a value", () => {
+      cliUtils.checkFirmIdGiven(true, "--update-name");
+      expect(errorUtils.missingDefaultFirmId).toHaveBeenCalledWith("--update-name");
+      expect(mockExit).toHaveBeenCalledWith(1);
+    });
+
+    // Anything else is a value, whose format checkNumericIdFormat decides
+    it.each(["13827", "abc", ""])("should let the value %p through", (value) => {
+      expect(cliUtils.checkFirmIdGiven(value, "--update-name")).toBe(true);
+      expect(errorUtils.missingDefaultFirmId).not.toHaveBeenCalled();
+      expect(mockExit).not.toHaveBeenCalled();
     });
   });
 

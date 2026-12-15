@@ -685,7 +685,9 @@ program
   .addOption(new Option("--set-autocompletion", "Set TAB autocompletion for the CLI"))
   .action(async (options) => {
     cliUtils.checkUniqueOption(["setFirm", "getFirm", "listAll", "updateName", "refreshToken", "refreshPartnerToken", "setHost", "getHost", "setAutocompletion"], options);
-    if (options.setFirm) {
+    // The id options below are guarded on !== undefined rather than on truthiness, so an empty value
+    // (an unset variable) is reported as an invalid id instead of being skipped with exit code 0
+    if (options.setFirm !== undefined) {
       // Checked before it is stored, so a bad id cannot be written into the credentials file and
       // then be rejected by every command which reads it back
       cliUtils.checkNumericIdFormat(options.setFirm, "firm id");
@@ -715,12 +717,14 @@ program
         partners.forEach((element) => consola.log(`- ${element.id}${element.name ? ` (${element.name})` : ""}`));
       }
     }
-    if (options.updateName) {
+    if (options.updateName !== undefined) {
+      cliUtils.checkFirmIdGiven(options.updateName, "--update-name");
       cliUtils.checkNumericIdFormat(options.updateName, "firm id");
       cliUtils.checkDefaultFirm(options.updateName, firmIdDefault);
       toolkit.updateFirmName(options.updateName);
     }
-    if (options.refreshToken) {
+    if (options.refreshToken !== undefined) {
+      cliUtils.checkFirmIdGiven(options.refreshToken, "--refresh-token");
       cliUtils.checkNumericIdFormat(options.refreshToken, "firm id");
       cliUtils.checkDefaultFirm(options.refreshToken, firmIdDefault);
       const refreshedTokens = await SF.refreshFirmTokens(options.refreshToken);
@@ -729,7 +733,7 @@ program
         consola.success(`Tokens refreshed for firm ID: ${options.refreshToken}`);
       }
     }
-    if (options.refreshPartnerToken) {
+    if (options.refreshPartnerToken !== undefined) {
       cliUtils.checkNumericIdFormat(options.refreshPartnerToken, "partner id");
       const refreshedTokens = await SF.refreshPartnerToken(options.refreshPartnerToken);
 

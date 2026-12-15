@@ -226,6 +226,8 @@ describe("bin/cli.js Commander wiring", () => {
 
     function runIsolated(args) {
       const env = { ...process.env, HOME: isolatedHome, NODE_ENV: "test", SF_API_CLIENT_ID: "test", SF_API_SECRET: "test" };
+      // The legacy env fallback would give these commands a default firm the throwaway HOME does not have
+      delete env.SF_FIRM_ID;
       try {
         const output = execSync(`node bin/cli.js ${args} 2>&1`, { cwd: repoRoot, env }).toString();
         return { code: 0, output };
@@ -254,6 +256,31 @@ describe("bin/cli.js Commander wiring", () => {
       const credentialsPath = path.join(isolatedHome, ".silverfin", "config.json");
       const stored = fs.existsSync(credentialsPath) ? fs.readFileSync(credentialsPath, "utf-8") : "";
       expect(stored).not.toMatch(/abc/);
+    });
+
+    // An unset variable arrives as "". These options used to be guarded on truthiness, so the empty
+    // value skipped the check and the command exited 0 having done nothing
+    it.each([
+      ["config --set-firm", `config --set-firm ""`, "firm id"],
+      ["config --update-name", `config --update-name ""`, "firm id"],
+      ["config --refresh-token", `config --refresh-token ""`, "firm id"],
+      ["config --refresh-partner-token", `config --refresh-partner-token ""`, "partner id"],
+    ])("%s reports an empty id instead of exiting 0", (_name, args, label) => {
+      const { code, output } = runIsolated(args);
+      expect(output).toMatch(new RegExp(`Invalid ${label} ""`));
+      expect(code).toBe(1);
+    });
+
+    // Without a value these options fall back to the default firm id. With none stored Commander
+    // gives true, which must not be reported as the firm id "true"
+    it.each([
+      ["config -n", "config -n", "--update-name"],
+      ["config -r", "config -r", "--refresh-token"],
+    ])("%s without a stored default firm says no firm id was given", (_name, args, flag) => {
+      const { code, output } = runIsolated(args);
+      expect(output).toMatch(new RegExp(`No firm id was given to ${flag}`));
+      expect(output).not.toMatch(/Invalid firm id "true"/);
+      expect(code).toBe(1);
     });
   });
 

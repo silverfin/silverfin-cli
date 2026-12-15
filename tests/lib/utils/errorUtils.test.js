@@ -116,6 +116,26 @@ describe("utils/errorUtils", () => {
     });
   });
 
+  // ─── missingDefaultFirmId ──────────────────────────────────────────────────
+
+  describe("missingDefaultFirmId", () => {
+    it("should name the option and say no default firm id is stored", () => {
+      errorUtils.missingDefaultFirmId("--update-name");
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("--update-name"));
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("no default firm id is stored"));
+    });
+
+    it("should suggest passing a firm id or storing a default", () => {
+      errorUtils.missingDefaultFirmId("--refresh-token");
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("silverfin config --refresh-token <firm-id>"));
+      expect(consola.log).toHaveBeenCalledWith(expect.stringContaining("silverfin config --set-firm <firm-id>"));
+    });
+
+    it("should return false", () => {
+      expect(errorUtils.missingDefaultFirmId("--update-name")).toBe(false);
+    });
+  });
+
   // ─── invalidDateFormat ─────────────────────────────────────────────────────
 
   describe("invalidDateFormat", () => {
