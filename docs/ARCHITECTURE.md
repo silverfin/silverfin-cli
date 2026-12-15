@@ -153,8 +153,12 @@ Template-type vocabulary and name validation: `TEMPLATES_NAME_ATTRIBUTE`, `TEMPL
 **Contains:** the mapping between API type names and internal type keys. New template types are registered here first.
 
 ### `errorUtils.js`
-`uncaughtErrors`, `errorHandler`, `apiUnavailable` (a 5xx, a 429 or a sent request with no response, checked first by `uncaughtErrors`), `missingConfig`, `missing<Type>Id`, and `print<Type>BatchErrorSummary` for each of the four template types. Rejected updates (422): `validationErrorLines`, `templateUpdateRejected`. Command line input: `missingHandle`, `invalidHandleFormat`. Workflow failures: `invalidWorkflowHandle`, `missingWorkflow`, `unparsableWorkflow`, `invalidWorkflow`, `noWorkflowsStored`, `workflowStatisticsNotSaved`, `workflowTemplatesMissing`, `printWorkflowBatchErrorSummary`. Statistics: `statisticsNotWritten`.
+`uncaughtErrors`, `errorHandler`, `apiUnavailable` (a 5xx, a 429 or a sent request with no response, checked first by `uncaughtErrors`), `missingConfig`, `missing<Type>Id`, and `print<Type>BatchErrorSummary` for each of the four template types. Rejected updates (422): `validationErrorLines`, `templateUpdateRejected`. Command line input: `missingHandle`, `invalidHandleFormat`, `invalidNumericId`, `missingDefaultFirmId`, `invalidDateFormat`, `impossibleDate`. Workflow failures: `invalidWorkflowHandle`, `missingWorkflow`, `unparsableWorkflow`, `invalidWorkflow`, `noWorkflowsStored`, `workflowStatisticsNotSaved`, `workflowTemplatesMissing`, `printWorkflowBatchErrorSummary`. Statistics: `statisticsNotWritten`.
 **Contains:** every user-facing error message. New failure modes get a named function here rather than an inline `console.error`.
+
+### `idUtils.js`
+`isValidNumericId(id)` — whether a value is written the way every Silverfin id is: a positive whole number with no leading zeros.
+**Contains:** the one definition of a valid id, shared by `lib/cli/utils.js` (which exits on a bad one) and `lib/api/silverfinAuthorizer.js` (which returns `false`), so the two cannot disagree.
 
 ### `apiUtils.js`
 `checkAuthorizePartners`, `checkRequiredEnvVariables`, `responseSuccessHandler`, `responseErrorHandler` — the axios interceptor callbacks. `batchResponseErrorHandler` logs and returns any HTTP failure; `validationErrorHandler` returns a 422 unlogged, for the template update calls, and sends everything else to `responseErrorHandler`.

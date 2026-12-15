@@ -75,6 +75,13 @@ describe("sfApi", () => {
       await SF.authorizeFirm(100, { solid: true });
       expect(SilverfinAuthorizer.authorizeFirm).toHaveBeenCalledWith(100, { solid: true });
     });
+
+    // The authorize command exits 1 on false, so the result has to reach it
+    it("should pass on what SilverfinAuthorizer.authorizeFirm returns", async () => {
+      const { SilverfinAuthorizer } = require("../../../lib/api/silverfinAuthorizer");
+      SilverfinAuthorizer.authorizeFirm.mockResolvedValueOnce(false);
+      await expect(SF.authorizeFirm(100)).resolves.toBe(false);
+    });
   });
 
   describe("refreshFirmTokens", () => {

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.65.0] (15/12/2026)
+Check every id given on the command line before the command runs, so a typo or an unset variable is named and stopped instead of reaching the platform and coming back as a confusing authorization or not-found error.
+- The firm, partner, company, period, export file, sampler and template (`--id`) ids are all covered. An id has to be a positive whole number, so a zero-padded id such as `007` is rejected and answered with the id it names: the CLI stores credentials under the exact id it is given, so a firm authorized as `7` was never reachable as `007`.
+- An empty id, as an unset variable gives, is now an error instead of being ignored: `silverfin config --set-firm ""` and the other `config` id options used to exit successfully having done nothing.
+- `silverfin authorize` refuses an invalid firm id at the prompt, before opening the browser.
+- `silverfin config --set-firm` checks the id before storing it, rather than saving a bad one for every later command in that directory to trip over.
+- `silverfin company-data-copier` no longer accepts a zero-padded company or period id, which it previously converted for you.
+
 ## [1.64.0] (03/12/2026)
 Clearer error messages when a template command fails, and a command that fails now always reports it as failed, so a script or CI step stops instead of carrying on as if everything worked.
 
