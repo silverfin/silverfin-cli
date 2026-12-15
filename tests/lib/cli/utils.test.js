@@ -230,6 +230,23 @@ describe("cli/utils", () => {
       expect(mockExit).not.toHaveBeenCalled();
       expect(settings).toEqual({ type: "partner", envId: "500" });
     });
+
+    // In partner mode options.firm is the stored default, which the command never reads. A padded
+    // default stored before ids were checked must not block every partner command after an upgrade
+    it("should not check the default firm id when the command runs against a partner", () => {
+      const settings = cliUtils.runCommandChecks(["handle"], { firm: "007", partner: "500", handle: "template_1", yes: true }, "007");
+      expect(errorUtils.invalidNumericId).not.toHaveBeenCalled();
+      expect(mockExit).not.toHaveBeenCalled();
+      expect(settings).toEqual({ type: "partner", envId: "500" });
+    });
+
+    // An unset $PARTNER arrives as "", which getCommandSettings would read as firm mode. It is named
+    // rather than quietly sending the command to the default firm
+    it("should stop the command when the partner id is empty, rather than falling back to the default firm", () => {
+      cliUtils.runCommandChecks(["handle"], { firm: "13827", partner: "", handle: "template_1", yes: true }, "13827");
+      expect(errorUtils.invalidNumericId).toHaveBeenCalledWith("", "partner id");
+      expect(mockExit).toHaveBeenCalledWith(1);
+    });
   });
 
   // ─── checkHandleFormat ─────────────────────────────────────────────────────

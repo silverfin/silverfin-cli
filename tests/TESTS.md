@@ -597,6 +597,8 @@ Source: `lib/cli/utils.js`
 | `runCommandChecks` | should stop the command when the partner id is not a number | Verifies that a partner id is checked on the same path as a firm id. |
 | `runCommandChecks` | should let a numeric firm id through and return the command settings | Verifies that a valid firm id is unaffected by the new check. |
 | `runCommandChecks` | should let a numeric partner id through and return the command settings | Verifies that a valid partner id is unaffected by the new check. |
+| `runCommandChecks` | should not check the default firm id when the command runs against a partner | Verifies that a padded default firm id stored before ids were checked does not block partner commands, which never read it. |
+| `runCommandChecks` | should stop the command when the partner id is empty, rather than falling back to the default firm | Verifies that an unset `$PARTNER` is reported instead of sending the command to the default firm. |
 | `checkUniqueOption` | should return true when exactly one unique option is used | Verifies that `true` is returned and no error is logged when exactly one of the mutually exclusive options is set. |
 | `checkUniqueOption` | should call process.exit(1) when none of the unique options are used | Verifies that an error is logged and `process.exit(1)` is called when none of the required options are present. |
 | `checkUniqueOption` | should call process.exit(1) when more than one unique option is used | Verifies that an error about incompatible options is logged and `process.exit(1)` is called when multiple exclusive options are set. |
