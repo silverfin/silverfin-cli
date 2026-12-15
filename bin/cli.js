@@ -877,6 +877,9 @@ program
   .requiredOption("-p, --period <period-id>", "Specify the period to be used")
   .requiredOption("-e, --export-file <export-file-id>", "Specify the export file template to be used")
   .action(async (options) => {
+    // Without a default firm, --firm is undefined and would pass the format check below, so it is
+    // reported as missing here instead of reaching the API as "undefined"
+    cliUtils.checkRequiredFirmOrPartner(options, ["company", "period", "exportFile"], false);
     cliUtils.checkNumericIdFormat(options.firm, "firm id");
     cliUtils.checkNumericIdFormat(options.company, "company id");
     cliUtils.checkNumericIdFormat(options.period, "period id");

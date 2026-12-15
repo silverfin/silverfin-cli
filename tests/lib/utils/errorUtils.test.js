@@ -73,7 +73,13 @@ describe("utils/errorUtils", () => {
 
     it("should say what an id looks like", () => {
       errorUtils.invalidNumericId("my-firm", "firm id");
-      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("is a number"));
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("is a positive whole number"));
+    });
+
+    // The label varies (period, sampler, export file id), so a fixed example id would name the wrong thing
+    it("should not give a firm id as the example for every label", () => {
+      errorUtils.invalidNumericId("abc", "period id");
+      expect(consola.error).not.toHaveBeenCalledWith(expect.stringContaining("13827"));
     });
 
     it("should mention an unset variable, which is the other way a bad id arrives", () => {

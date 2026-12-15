@@ -186,6 +186,8 @@ describe("bin/cli.js Commander wiring", () => {
       ["period id", "company-data-copier -f 13827 -c 1224550 -l xyz", "xyz"],
       ["period id", "company-data-copier -f 13827 -c 1224550 -l 33417839 xyz", "xyz"],
       ["sampler id", "run-sampler -p 500 --id abc", "abc"],
+      ["template id", "update-reconciliation -f 13827 -i abc --yes", "abc"],
+      ["template id", "import-shared-part -f 13827 -i 007", "007"],
     ])("reports an invalid %s", (label, args, value) => {
       expect(runCli(args)).toMatch(new RegExp(`Invalid ${label} "${value}"`));
       expect(runCliExitCode(args)).toBe(1);
@@ -268,6 +270,15 @@ describe("bin/cli.js Commander wiring", () => {
     ])("%s reports an empty id instead of exiting 0", (_name, args, label) => {
       const { code, output } = runIsolated(args);
       expect(output).toMatch(new RegExp(`Invalid ${label} ""`));
+      expect(code).toBe(1);
+    });
+
+    // With no default firm, --firm is undefined and slipped past the format check: the command printed
+    // "Firm ID to be used: undefined" and then crashed into the "open an issue" banner
+    it("generate-export-file without a firm id says a firm is required", () => {
+      const { code, output } = runIsolated("generate-export-file -c 1 -p 1 -e 1");
+      expect(output).toMatch(/A firm is required/);
+      expect(output).not.toMatch(/undefined/);
       expect(code).toBe(1);
     });
 

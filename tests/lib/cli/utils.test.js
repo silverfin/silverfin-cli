@@ -259,6 +259,25 @@ describe("cli/utils", () => {
       expect(settings).toEqual({ type: "partner", envId: "500" });
     });
 
+    // Without this check "abc" reached the API and came back as "No template found with ... ID: abc"
+    it("should stop the command when the template id is not a number", () => {
+      cliUtils.runCommandChecks(["handle", "id", "all"], { firm: "13827", id: "abc", yes: true }, "13827");
+      expect(errorUtils.invalidNumericId).toHaveBeenCalledWith("abc", "template id");
+      expect(mockExit).toHaveBeenCalledWith(1);
+    });
+
+    it("should let a numeric template id through", () => {
+      cliUtils.runCommandChecks(["handle", "id", "all"], { firm: "13827", id: "4521", yes: true }, "13827");
+      expect(errorUtils.invalidNumericId).not.toHaveBeenCalled();
+      expect(mockExit).not.toHaveBeenCalled();
+    });
+
+    // Commands which do not take a template id are not checked for one
+    it("should not check an id option the command does not take", () => {
+      cliUtils.runCommandChecks(["handle", "all"], { firm: "13827", handle: "template_1", id: "abc", yes: true }, "13827");
+      expect(errorUtils.invalidNumericId).not.toHaveBeenCalled();
+    });
+
     // An unset $PARTNER arrives as "", which getCommandSettings would read as firm mode. It is named
     // rather than quietly sending the command to the default firm
     it("should stop the command when the partner id is empty, rather than falling back to the default firm", () => {

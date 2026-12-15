@@ -161,12 +161,13 @@ Source: `bin/cli.js` (Commander program)
 | firm and partner id validation run-sampler exits 1 on a non-numeric partner id | Verifies the sampler's partner id is checked on the same path. |
 | firm and partner id validation run-sampler exits 1 when any of the variadic firm ids is not a number | Verifies each `--firm-ids` value is checked in turn, not just the first. |
 | firm and partner id validation reports the invalid id rather than failing later | Verifies the id is named in the output. Only the `consola.error` line is assertable here: `NODE_ENV=test` puts consola at level 1, so the `consola.log` follow-up is dropped in this harness. |
-| the other ids accepted on the command line reports an invalid %s | Verifies that the company, period, export file and sampler ids are checked too. The message is asserted, not just the exit code, since these commands also exit 1 on a network failure. |
+| the other ids accepted on the command line reports an invalid %s | Verifies that the company, period, export file, sampler and template (`-i, --id`) ids are checked too. The message is asserted, not just the exit code, since these commands also exit 1 on a network failure. |
 | the other ids accepted on the command line reports a zero-padded %s | Verifies that `007` is rejected where the checks this replaced used `Number()`, which accepted it and then passed the raw string on. |
 | the other ids accepted on the command line reports an empty sampler id rather than asking for a template | Verifies that `--id ''` is reported as an invalid id: being falsy, it used to skip the check inside the `if (options.id)` branch and fall through to the "specify at least one template" message. |
 | ids on the commands which store credentials %s reports an id which is not a number | Verifies that `config --set-firm`, `--update-name`, `--refresh-token`, `--refresh-partner-token` and `authorize-partner` reject a bad id. Runs against a throwaway `HOME` so nothing reaches the developer's own credentials file. |
 | ids on the commands which store credentials does not store a firm id which was rejected | Verifies that `config --set-firm` checks before writing, so a bad id cannot be persisted and then be rejected by every command which reads it back. |
 | ids on the commands which store credentials %s reports an empty id instead of exiting 0 | Verifies that the four `config` id options report `""` (an unset variable) as an invalid id. They used to be guarded on truthiness, so the empty value skipped the check and the command exited 0 having done nothing. |
+| ids on the commands which store credentials generate-export-file without a firm id says a firm is required | Verifies that with no default firm the command stops with "A firm is required" instead of printing "Firm ID to be used: undefined" and crashing into the "open an issue" banner. |
 | ids on the commands which store credentials %s without a stored default firm says no firm id was given | Verifies that `config -n` and `config -r`, which fall back to the default firm, name the missing default instead of reporting Commander's `true` as the firm id "true". |
 | silverfin company-data-copier exit codes exits 1 on an invalid source company id | Verifies a non-integer `--source-company-id` terminates the process with exit code 1. |
 | silverfin company-data-copier exit codes exits 1 on an invalid source ledger id | Verifies a non-integer `--source-ledger-ids` value terminates the process with exit code 1. |
@@ -602,6 +603,9 @@ Source: `lib/cli/utils.js`
 | `runCommandChecks` | should let a numeric firm id through and return the command settings | Verifies that a valid firm id is unaffected by the new check. |
 | `runCommandChecks` | should let a numeric partner id through and return the command settings | Verifies that a valid partner id is unaffected by the new check. |
 | `runCommandChecks` | should not check the default firm id when the command runs against a partner | Verifies that a padded default firm id stored before ids were checked does not block partner commands, which never read it. |
+| `runCommandChecks` | should stop the command when the template id is not a number | Verifies that `-i, --id` on the import and update commands is checked, instead of reaching the API and coming back as "No template found". |
+| `runCommandChecks` | should let a numeric template id through | Verifies that a valid template id is unaffected. |
+| `runCommandChecks` | should not check an id option the command does not take | Verifies that the template id check only runs for commands whose options include `id`. |
 | `runCommandChecks` | should stop the command when the partner id is empty, rather than falling back to the default firm | Verifies that an unset `$PARTNER` is reported instead of sending the command to the default firm. |
 | `checkFirmIdGiven` | should stop the command when the option was used without a value | Verifies that Commander's `true` (no value and no default firm to preset) is reported through `errorUtils.missingDefaultFirmId` and stops the command. |
 | `checkFirmIdGiven` | should let the value %p through | Verifies that any actual value passes, leaving its format to `checkNumericIdFormat`. |
@@ -754,6 +758,7 @@ Source: `lib/utils/errorUtils.js`
 | `invalidHandleFormat` | should return false | Verifies that the caller decides what happens next. |
 | `invalidNumericId` | should name the value and the label | Verifies that the rejected id appears in the message. |
 | `invalidNumericId` | should say what an id looks like | Verifies that the message states the rule rather than only that the value is wrong. |
+| `invalidNumericId` | should not give a firm id as the example for every label | Verifies that no fixed example id appears, since the same message serves period, sampler and export file ids. |
 | `invalidNumericId` | should mention an unset variable, which is the other way a bad id arrives | Verifies that an empty id points at an unset shell variable as the likely cause. |
 | `invalidNumericId` | should use the label it is given rather than assuming a firm | Verifies that the same message serves partner, company, period and sampler ids. |
 | `invalidNumericId` | should suggest the unpadded id when the value only has leading zeros | Verifies that `007` is answered with the id it names, since tokens are keyed by the exact string and a padded id would otherwise be refused with no way forward. |
