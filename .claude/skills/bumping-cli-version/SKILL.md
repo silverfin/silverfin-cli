@@ -46,7 +46,7 @@ Add workflow statistics to the stats command.
 
 Date is `DD/MM/YYYY`. Write what changed for the user, not what changed in the code.
 
-A change with more than one user-visible consequence adds bullets under the lead line, one per consequence — see `1.59.0` and `1.60.0`. Anything a user could be caught out by on upgrade goes in a bullet: behaviour that used to be accepted and now is not, a column whose meaning changed, a default that moved. The lead line still has to make sense alone, because it is often all a user reads.
+A change with more than one user-visible consequence adds bullets under the lead line, one per consequence — see `1.59.0` and `1.64.0`. Anything a user could be caught out by on upgrade goes in a bullet: behaviour that used to be accepted and now is not, a column whose meaning changed, a default that moved. The lead line still has to make sense alone, because it is often all a user reads.
 
 Do not reach for bullets to restate the lead line in more words. One consequence means one line, as above.
 

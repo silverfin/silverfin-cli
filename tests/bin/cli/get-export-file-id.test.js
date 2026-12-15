@@ -69,5 +69,24 @@ describe("get-export-file-id", () => {
       expect(result).toBe(false);
       expect(consola.warn).toHaveBeenCalledWith(expect.stringContaining("export_1"));
     });
+
+    it("should show the enable-Dutch message and return false when Dutch is disabled", async () => {
+      const fixturesPath = path.join(__dirname, "../../../fixtures/market-repo");
+      await fsPromises.cp(fixturesPath, tempDir, { recursive: true });
+      const originalExitCode = process.exitCode;
+
+      SF.findExportFileByName.mockResolvedValue({ dutchDisabled: true });
+      const configPath = path.join(tempDir, "export_files", "export_1", "config.json");
+      const configBefore = fs.readFileSync(configPath, "utf8");
+
+      const result = await toolkit.getTemplateId("firm", "1001", "exportFile", "export_1");
+
+      expect(result).toBe(false);
+      expect(SF.findExportFileByName).toHaveBeenCalledWith("firm", "1001", "export_1");
+      expect(fs.readFileSync(configPath, "utf8")).toBe(configBefore);
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining("Export file export_1: firm 1001 has Dutch disabled"));
+      expect(process.exitCode).toBe(1);
+      process.exitCode = originalExitCode;
+    });
   });
 });

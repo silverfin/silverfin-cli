@@ -1,8 +1,9 @@
 const axios = require("axios");
 const AxiosMockAdapter = require("axios-mock-adapter");
 
-// Mock apiUtils to prevent env var check at module load time
+// Mock apiUtils to prevent env var check at module load time; keep batchResponseErrorHandler real
 jest.mock("../../../lib/utils/apiUtils", () => ({
+  ...jest.requireActual("../../../lib/utils/apiUtils"),
   checkRequiredEnvVariables: jest.fn(),
   responseSuccessHandler: jest.fn(),
   responseErrorHandler: jest.fn().mockResolvedValue(undefined),
@@ -23,6 +24,7 @@ jest.mock("../../../lib/api/axiosFactory", () => ({
 }));
 
 jest.mock("consola");
+const consola = require("consola");
 
 // Load API response fixtures
 const reconciliationSingle = require("../../../fixtures/api-responses/reconciliation-texts/single.json");
@@ -65,7 +67,13 @@ describe("sfApi", () => {
     it("should delegate to SilverfinAuthorizer.authorizeFirm", async () => {
       const { SilverfinAuthorizer } = require("../../../lib/api/silverfinAuthorizer");
       await SF.authorizeFirm(100);
-      expect(SilverfinAuthorizer.authorizeFirm).toHaveBeenCalledWith(100);
+      expect(SilverfinAuthorizer.authorizeFirm).toHaveBeenCalledWith(100, {});
+    });
+
+    it("should pass the solid option to SilverfinAuthorizer.authorizeFirm", async () => {
+      const { SilverfinAuthorizer } = require("../../../lib/api/silverfinAuthorizer");
+      await SF.authorizeFirm(100, { solid: true });
+      expect(SilverfinAuthorizer.authorizeFirm).toHaveBeenCalledWith(100, { solid: true });
     });
 
     // The authorize command exits 1 on false, so the result has to reach it
@@ -205,13 +213,38 @@ describe("sfApi", () => {
       expect(result.data).toEqual(reconciliationSingle);
     });
 
-    it("should call responseErrorHandler on 422 error", async () => {
-      axiosMock.onPost(`reconciliations/${reconciliationSingle.id}`).reply(422, { errors: ["Validation failed"] });
-      const apiUtils = require("../../../lib/utils/apiUtils");
+    it("should return the 422 response instead of exiting so the caller can name the template", async () => {
+      axiosMock.onPost(`reconciliations/${reconciliationSingle.id}`).reply(422, { name_nl: ["can't be blank"] });
 
-      await SF.updateReconciliationText("firm", 100, reconciliationSingle.id, {});
+      const result = await SF.updateReconciliationText("firm", 100, reconciliationSingle.id, {});
 
-      expect(apiUtils.responseErrorHandler).toHaveBeenCalled();
+      // validationErrorHandler calls the real responseErrorHandler, which would log the 422
+      expect(consola.error).not.toHaveBeenCalled();
+      expect(result.status).toBe(422);
+      expect(result.data).toEqual({ name_nl: ["can't be blank"] });
+    });
+
+    it("should still return undefined for a 404, as responseErrorHandler does", async () => {
+      axiosMock.onPost(`reconciliations/${reconciliationSingle.id}`).reply(404, { error: "not found" });
+
+      const result = await SF.updateReconciliationText("firm", 100, reconciliationSingle.id, {});
+
+      expect(result).toBeUndefined();
+    });
+  });
+
+  describe.each([
+    ["updateSharedPart", "shared_parts/5"],
+    ["updateExportFile", "export_files/5"],
+    ["updateAccountTemplate", "account_templates/5"],
+  ])("%s on 422", (method, url) => {
+    it("should return the 422 response instead of exiting", async () => {
+      axiosMock.onPost(url).reply(422, { name_nl: ["can't be blank"] });
+
+      const result = await SF[method]("firm", 100, 5, {});
+
+      expect(consola.error).not.toHaveBeenCalled();
+      expect(result.status).toBe(422);
     });
   });
 
@@ -336,6 +369,49 @@ describe("sfApi", () => {
 
       expect(result).toBeNull();
     });
+
+    it("should not match a locale name when the export file has a different name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_nl: "dutch_name", name_en: "wanted" }]);
+      axiosMock.onGet("export_files").replyOnce(200, []);
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
+    });
+
+    it("should report Dutch disabled when the firm returns an entry without name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 54294, name_en: "ZZ CLI 232 throwaway" }]);
+
+      const result = await SF.findExportFileByName("firm", 100, "ZZ CLI 232 throwaway");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should report Dutch disabled for a blank name_nl too", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_nl: "", name_en: "wanted" }]);
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should find the export file when another entry on the page has a blank name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "wanted" }]);
+      axiosMock.onGet("export_files/2").reply(200, { id: 2, name_nl: "wanted" });
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ id: 2, name_nl: "wanted" });
+    });
+
+    it("should not report Dutch disabled when some entries on the page have a name_nl", async () => {
+      axiosMock.onGet("export_files").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "dutch_name" }]);
+      axiosMock.onGet("export_files").replyOnce(200, []);
+
+      const result = await SF.findExportFileByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
+    });
   });
 
   // ─── Account Templates ────────────────────────────────────────────────────
@@ -395,6 +471,49 @@ describe("sfApi", () => {
       axiosMock.onGet("account_templates").reply(200, []);
 
       const result = await SF.findAccountTemplateByName("firm", 100, "nonexistent");
+
+      expect(result).toBeNull();
+    });
+
+    it("should not match a locale name when the account template has a different name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_nl: "dutch_name", name_en: "wanted" }]);
+      axiosMock.onGet("account_templates").replyOnce(200, []);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toBeNull();
+    });
+
+    it("should report Dutch disabled when the firm returns an entry without name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 54294, name_en: "ZZ CLI 232 throwaway" }]);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "ZZ CLI 232 throwaway");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should report Dutch disabled for a blank name_nl too", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_nl: "", name_en: "wanted" }]);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ dutchDisabled: true });
+    });
+
+    it("should find the account template when another entry on the page has a blank name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "wanted" }]);
+      axiosMock.onGet("account_templates/2").reply(200, { id: 2, name_nl: "wanted" });
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
+
+      expect(result).toEqual({ id: 2, name_nl: "wanted" });
+    });
+
+    it("should not report Dutch disabled when some entries on the page have a name_nl", async () => {
+      axiosMock.onGet("account_templates").replyOnce(200, [{ id: 1, name_en: "other" }, { id: 2, name_nl: "dutch_name" }]);
+      axiosMock.onGet("account_templates").replyOnce(200, []);
+
+      const result = await SF.findAccountTemplateByName("firm", 100, "wanted");
 
       expect(result).toBeNull();
     });
@@ -595,6 +714,69 @@ describe("sfApi", () => {
     });
   });
 
+  // ─── getAllPeriods ────────────────────────────────────────────────────────
+
+  describe("getAllPeriods", () => {
+    it("should paginate until a short page is returned", async () => {
+      const companyId = 200;
+      const page1 = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, end_date: "2023-12-31" }));
+      const page2 = [{ id: 201, end_date: "2024-12-31" }];
+      axiosMock.onGet(`/companies/${companyId}/periods`, { params: { page: 1, per_page: 200 } }).reply(200, page1);
+      axiosMock.onGet(`/companies/${companyId}/periods`, { params: { page: 2, per_page: 200 } }).reply(200, page2);
+
+      const result = await SF.getAllPeriods(100, companyId);
+
+      expect(result).toHaveLength(201);
+    });
+  });
+
+  // ─── updateCompanyCustom ──────────────────────────────────────────────────
+
+  describe("updateCompanyCustom", () => {
+    const companyId = 200;
+    const properties = [
+      { namespace: "ns", key: "a", value: "1" },
+      { namespace: "ns", key: "b", value: "2" },
+      { namespace: "ns", key: "c", value: "3" },
+    ];
+
+    it("should POST each property and return all responses on success", async () => {
+      axiosMock.onPost(`/companies/${companyId}/custom`).reply(201, { ok: true });
+
+      const results = await SF.updateCompanyCustom(100, companyId, properties);
+
+      expect(results).toHaveLength(3);
+      expect(results.every((response) => response.status === 201)).toBe(true);
+    });
+
+    it("should keep per-property results when a network error occurs mid-batch", async () => {
+      axiosMock.onPost(`/companies/${companyId}/custom`).replyOnce(201, { ok: true });
+      axiosMock.onPost(`/companies/${companyId}/custom`).networkErrorOnce("timeout");
+      axiosMock.onPost(`/companies/${companyId}/custom`).replyOnce(201, { ok: true });
+
+      const results = await SF.updateCompanyCustom(100, companyId, properties);
+
+      expect(results).toHaveLength(3);
+      expect(results[0].status).toBe(201);
+      expect(results[1].status).toBe(0);
+      expect(results[1].statusText).toMatch(/network error/i);
+      expect(results[2].status).toBe(201);
+    });
+
+    it("should return an error response for HTTP failures without aborting the batch", async () => {
+      axiosMock.onPost(`/companies/${companyId}/custom`).replyOnce(201, { ok: true });
+      axiosMock.onPost(`/companies/${companyId}/custom`).replyOnce(422, { error: "invalid" });
+      axiosMock.onPost(`/companies/${companyId}/custom`).replyOnce(201, { ok: true });
+
+      const results = await SF.updateCompanyCustom(100, companyId, properties);
+
+      expect(results).toHaveLength(3);
+      expect(results[0].status).toBe(201);
+      expect(results[1].status).toBe(422);
+      expect(results[2].status).toBe(201);
+    });
+  });
+
   // ─── runCompanyDataCopier ─────────────────────────────────────────────────
 
   describe("runCompanyDataCopier", () => {
@@ -615,12 +797,23 @@ describe("sfApi", () => {
     });
 
     it("should delegate to the error handler on failure", async () => {
-      axiosMock.onPost("company_data_copier/run").reply(422, { error: "invalid" });
+      axiosMock.onPost("company_data_copier/run").reply(404, { error: "not found" });
 
       const result = await SF.runCompanyDataCopier("firm", 100, attributes);
 
       // responseErrorHandler is mocked to resolve undefined
       expect(result).toBeUndefined();
+    });
+
+    it("should return the 422 response instead of exiting so the caller can explain it", async () => {
+      const apiUtils = require("../../../lib/utils/apiUtils");
+      axiosMock.onPost("company_data_copier/run").reply(422, { error: "source_company_id 1224550 does not exist" });
+
+      const result = await SF.runCompanyDataCopier("firm", 100, attributes);
+
+      expect(apiUtils.responseErrorHandler).not.toHaveBeenCalled();
+      expect(result.status).toBe(422);
+      expect(result.data).toEqual({ error: "source_company_id 1224550 does not exist" });
     });
   });
 });

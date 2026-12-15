@@ -2,11 +2,67 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.60.0] (25/08/2026)
+## [1.65.0] (15/12/2026)
 Check every id given on the command line before the command runs, so a typo or an unset variable is named and stopped instead of reaching the platform and coming back as a confusing authorization or not-found error.
-- The firm, partner, company, period, export file and sampler ids are all covered. An id has to be a positive whole number, so a zero-padded id such as `007` is rejected and answered with the id it names: the CLI stores credentials under the exact id it is given, so a firm authorized as `7` was never reachable as `007`.
+- The firm, partner, company, period, export file, sampler and template (`--id`) ids are all covered. An id has to be a positive whole number, so a zero-padded id such as `007` is rejected and answered with the id it names: the CLI stores credentials under the exact id it is given, so a firm authorized as `7` was never reachable as `007`.
+- An empty id, as an unset variable gives, is now an error instead of being ignored: `silverfin config --set-firm ""` and the other `config` id options used to exit successfully having done nothing.
+- `silverfin authorize` refuses an invalid firm id at the prompt, before opening the browser.
 - `silverfin config --set-firm` checks the id before storing it, rather than saving a bad one for every later command in that directory to trip over.
 - `silverfin company-data-copier` no longer accepts a zero-padded company or period id, which it previously converted for you.
+
+## [1.64.0] (03/12/2026)
+Clearer error messages when a template command fails, and a command that fails now always reports it as failed, so a script or CI step stops instead of carrying on as if everything worked.
+
+Commands that now report a failure (exit code `1`, where `0` means success):
+- A single update (`--handle`, `--name`, `--id`) whose template ID is missing or whose template is skipped. It used to report success.
+- A single update the API answers with `404` or `400`, for example a stale ID in `config.json` for a template deleted on the firm. It used to report success.
+- An `--all` update where a template is skipped (invalid folder name or `config.json`).
+- An update the API rejects (`422`). The CLI no longer stops there: it lists the field errors (e.g. `name_nl: can't be blank`), updates the remaining templates, then reports the failure.
+- Lookups, imports and creates on a firm or partner with Dutch disabled. They stop with a message to enable Dutch. Updates still run, with a warning.
+
+Also improved:
+- A server error (`5xx`), rate limit (`429`) or network failure is no longer reported as a CLI bug. The CLI shows the status or error code and a hint to retry.
+- With Dutch disabled, an update that was saved no longer reports `update failed`, a create no longer makes a duplicate, and `import-reconciliation` no longer lets the next update overwrite the Dutch name with the handle.
+- "ID is missing" names the right `config.json` field for each template type, and for account templates and export files the `get-…-id` command that fixes it.
+- A `403` names the firm or partner, and an `--all` summary lists the templates it skipped.
+
+## [1.63.1] (06/11/2026)
+Fix `create-account-template -p <partner-id>` dropping the partner's `mapping_list_ranges`. The create payload was always filtered down to `firm` ranges, so a template created on a partner arrived with no mapping list association at all — only its base `account_range`. The follow-up `update-account-template` then had to *add* the range instead of updating it, which the API rejects with `422 Not allowed to add range for mapping list <id>`.
+
+Also hardened the same create path: it no longer throws a `TypeError` when a template's `config.json` has no `mapping_list_ranges` key, and a create that fails with a 400/404 is now reported and exits with code `1` instead of crashing on an undefined response (`sfApi` returns nothing for a 400/404, but the success message read `response.data` before checking the status). A 422 or 403 still stops the process inside the API layer. The new template ID is now stored in the local folder the template was read from, rather than the folder named after the `name_nl` the API returns. `create-export-file` gets the same two fixes.
+
+## [1.63.0] (06/11/2026)
+`silverfin run-sampler` now waits up to 2 hours (was 1) for a live run and rides out up to two failed status polls in a row, and its `--compact` diff also covers the `results` register, adds output-vanished, scope and visual-only tiers, and shortens long values and oversized diffs to fit a PR comment.
+New flag `--from-zip` (no `--partner` needed) rebuilds the diff from a downloaded `results.zip`, `--add-diffs-folder` (rewrites that zip in place) and `--extract-flagged-only <dir>` save the flagged entries' before/after `view.html`, and `--keep-extracted` and `--json` save the extracted files or diff data from that or a live `--compact` run, exiting 1 when a requested output can't be written.
+The sampler also sends `auto_hide_formula`, `reconciliation_type`, `handle` and `name_*`, and dependencies are updated.
+
+## [1.62.2] (05/11/2026)
+`silverfin stats` no longer fails on newer git versions, which refuse to run the deprecated `git whatchanged` command. The YAML file changes are now read with `git log`, with the same results.
+
+## [1.62.1] (05/11/2026)
+`config --list-all` no longer lists the configured host as if it were an authorized firm. Dependencies updated.
+
+## [1.62.0] (02/11/2026)
+Added a `--solid` option to `silverfin authorize`. It requests only the `solid:publish` scope, for a token that can only publish Solid templates, and stores that token as `solidAccessToken` and `solidRefreshToken` next to the firm's current token. Your API application must have `solid:publish` in its scopes. `config --refresh-token` renews both tokens, and fails if one of them fails.
+
+## [1.61.0] (29/10/2026)
+Honour a per-firm `autoRenew` flag in the stored credentials and report authentication failures cleanly.
+- A firm with `autoRenew: false` no longer renews its token automatically on a `401`; any other value keeps the current behaviour. `config --refresh-token` still renews on request.
+- Authentication failures now end with a message naming the firm instead of a stack trace, and exit with code `2` instead of `1`.
+- Dependencies updated.
+
+## [1.60.3] (16/10/2026)
+Fix the default `config.json` created by `create-reconciliation` and `get-reconciliation-id`: it used `allow_duplicate_reconciliation` instead of `allow_duplicate_reconciliations`. Existing config files with the old key can have it renamed.
+
+## [1.60.2] (13/10/2026)
+`company-data-copier` now explains a 422 response:
+After the API error it warns that the source company and the destination firm (`-f`) are usually on different stacks, the most common cause of `source_company_id <id> does not exist`.
+
+## [1.60.1] (12/10/2026)
+Add a test asserting that unknown per-firm credential fields survive a store -> save -> load cycle, so fields written by other tools are not silently dropped. No behaviour change. Dependencies updated.
+
+## [1.60.0] (10/09/2026)
+Added `update-text-properties` command. It uploads custom text properties from a Liquid Test YAML file to a company file at company, period, reconciliation and account levels for the entries referenced in the test scenario. Usage: `silverfin update-text-properties -u <url> -t <test-name>`. The YAML file read is the one referenced by the template's `config.json` `test` key (same as `run-test`); pass `--file <exact-file-name>` to read another file, e.g. a year variant like `*_TY25_liquid_test.yml`. When the test name exists in several templates the command lists them and asks for `--handle` instead of guessing. Also supports `--dry-run` to preview the payload and `--yes` to skip the confirmation prompt.
 
 ## [1.59.0] (19/08/2026)
 Add a workflow filter to the stats command: use `--workflow <handle>` for one workflow or `--workflow` on its own to report on every workflow in the workflows folder.
