@@ -90,7 +90,8 @@ describe("SilverfinAuthorizer", () => {
 
   describe("authorizeFirm", () => {
     it("should successfully store new tokens when they dont exist", async () => {
-      await SilverfinAuthorizer.authorizeFirm(mockStoredFirmId);
+      const result = await SilverfinAuthorizer.authorizeFirm(mockStoredFirmId);
+      expect(result).toBe(true);
 
       expect(mockPrompt).toHaveBeenNthCalledWith(1, "Enter the firm ID (leave blank to use 5000): ", { value: "5000" });
       expect(mockPrompt).toHaveBeenNthCalledWith(2, "Enter your API authorization code: ", { echo: "*" });
@@ -122,14 +123,15 @@ describe("SilverfinAuthorizer", () => {
       expect(consola.error).not.toHaveBeenCalled();
     });
 
-    it("should raise an error when firm id is missing", async () => {
+    // An empty, mistyped or zero-padded id is refused before the browser opens. Tokens stored under
+    // "007" could never be reached by a command run with -f 7, and every command now refuses "007"
+    it.each(["", "abc", "007", "0"])("should refuse the firm id %p without opening the browser or storing tokens", async (typedId) => {
       mockPrompt.mockReset();
-      mockPrompt.mockReturnValueOnce(""); // First prompt for firm ID
+      mockPrompt.mockReturnValueOnce(typedId); // First prompt for firm ID
 
-      await expect(async () => {
-        await SilverfinAuthorizer.authorizeFirm();
-      }).rejects.toThrow("Process.exit called with code 1");
+      const result = await SilverfinAuthorizer.authorizeFirm();
 
+      expect(result).toBe(false);
       expect(mockPrompt).toHaveBeenNthCalledWith(1, "Enter the firm ID: ");
 
       expect(open).not.toHaveBeenCalled();
@@ -139,8 +141,9 @@ describe("SilverfinAuthorizer", () => {
 
       expect(firmCredentials.storeNewTokenPair).not.toHaveBeenCalled();
 
-      expect(consola.error).toHaveBeenCalledWith("Firm ID is missing. Please provide a valid one.");
-      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(consola.error).toHaveBeenCalledWith(expect.stringContaining(`Invalid firm id "${typedId}"`));
+      // The caller decides the exit, not this module
+      expect(exitSpy).not.toHaveBeenCalled();
     });
 
     it("should handle response errors", async () => {

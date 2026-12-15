@@ -612,8 +612,12 @@ program
 program
   .command("authorize")
   .description("Authorize the CLI by entering your Silverfin API credentials")
-  .action(() => {
-    SF.authorizeFirm(firmIdDefault);
+  .action(async () => {
+    // False means the firm id typed was refused before anything was stored, which is a failed run
+    const authorized = await SF.authorizeFirm(firmIdDefault);
+    if (authorized === false) {
+      process.exit(1);
+    }
   });
 
 // Authorize PARTNER

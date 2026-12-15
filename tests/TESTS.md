@@ -55,6 +55,7 @@ tests/
     │   ├── checkLiquidTestDependencies.test.js
     │   ├── findTemplatesWithLiquidTests.test.js
     │   ├── fsUtils.test.js
+    │   ├── idUtils.test.js
     │   ├── liquidTestUtils.test.js
     │   ├── templateUtils.test.js
     │   └── urlHandler.test.js
@@ -424,6 +425,7 @@ Source: `lib/api/sfApi.js`
 | Function | Test | Description |
 |---|---|---|
 | `authorizeFirm` | should delegate to SilverfinAuthorizer.authorizeFirm | Verifies that calling `SF.authorizeFirm` passes the firm ID straight through to `SilverfinAuthorizer.authorizeFirm`. |
+| `authorizeFirm` | should pass on what SilverfinAuthorizer.authorizeFirm returns | Verifies that a refused firm id (`false`) reaches the `authorize` command, which exits 1 on it. |
 | `refreshFirmTokens` | should delegate to SilverfinAuthorizer.refreshFirm | Verifies that calling `SF.refreshFirmTokens` delegates to `SilverfinAuthorizer.refreshFirm` and returns its result. |
 | `refreshPartnerToken` | should delegate to SilverfinAuthorizer.refreshPartner | Verifies that calling `SF.refreshPartnerToken` delegates to `SilverfinAuthorizer.refreshPartner` and returns its result. |
 | `createReconciliationText` | should POST to reconciliations and return response on success (201) | Verifies that a POST to `reconciliations` succeeds with a 201 and the response data is returned. |
@@ -467,7 +469,7 @@ Source: `lib/api/silverfinAuthorizer.js`
 |---|---|---|
 | `SilverfinAuthorizer.authorizeFirm` | should successfully store new tokens when they dont exist | Verifies the full OAuth flow: the browser is opened, the authorization code is exchanged for tokens, firm details are fetched, and tokens are stored. |
 | `SilverfinAuthorizer.authorizeFirm` | should succesfully store new tokens when they exist | Verifies that re-authorizing an already-authorized firm also completes the OAuth flow and stores the new tokens. |
-| `SilverfinAuthorizer.authorizeFirm` | should raise an error when firm id is missing | Verifies that when the user enters an empty firm ID an error is logged and the process exits without opening the browser. |
+| `SilverfinAuthorizer.authorizeFirm` | should refuse the firm id %p without opening the browser or storing tokens | Verifies that an empty, non-numeric, zero-padded or zero firm id is reported through `errorUtils.invalidNumericId` and returns `false` before the browser opens. A token pair stored under `007` could never be reached, since every command refuses `007`. The module does not exit; the `authorize` command does. |
 | `SilverfinAuthorizer.authorizeFirm` | should handle response errors | Verifies that an HTTP error response during token exchange logs the status, error description, and exits the process without storing tokens. |
 | `SilverfinAuthorizer.authorizeFirm` | should not raise errors when getting the firm name fails | Verifies that a failure to fetch the firm name is silently ignored and the tokens are still stored. |
 | `SilverfinAuthorizer.refreshFirm` | should store provided tokens | Verifies that when valid stored tokens exist a refresh request is made with the correct parameters and new tokens are stored. |
@@ -868,6 +870,16 @@ Source: `lib/utils/liquidTestUtils.js`
 | `processCustom` | should handle empty array | Verifies that an empty input array produces an empty output object. |
 | `processCustom` | should handle single item | Verifies that a single-element array produces the expected single-key object. |
 | `processCustom` | should handle numeric suffixes with more than 10 items | Verifies that items numbered 1 through 14 are ordered sequentially and not lexicographically. |
+
+---
+
+### `tests/lib/utils/idUtils.test.js`
+Source: `lib/utils/idUtils.js`
+
+| Function | Test | Description |
+|---|---|---|
+| `isValidNumericId` | should accept the id %p | Verifies that a positive whole number is accepted, as a string or a number. |
+| `isValidNumericId` | should refuse the id %p | Verifies that empty, padded-with-spaces, text, decimal, exponent, signed, zero, zero-padded, comma, unexpanded variable, `undefined`, `null` and `true` are refused. Shared by `checkNumericIdFormat` and `SilverfinAuthorizer`, so the CLI and the authorize prompt cannot disagree. |
 
 ---
 

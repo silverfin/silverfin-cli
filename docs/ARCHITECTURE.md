@@ -148,6 +148,10 @@ Template-type vocabulary and name validation: `TEMPLATES_NAME_ATTRIBUTE`, `TEMPL
 `uncaughtErrors`, `errorHandler`, `missingConfig`, `missing<Type>Id`, and `print<Type>BatchErrorSummary` for each of the four template types. Command line input: `missingHandle`, `invalidHandleFormat`, `invalidNumericId`, `missingDefaultFirmId`, `invalidDateFormat`, `impossibleDate`. Workflow failures: `invalidWorkflowHandle`, `missingWorkflow`, `unparsableWorkflow`, `invalidWorkflow`, `noWorkflowsStored`, `workflowStatisticsNotSaved`, `workflowTemplatesMissing`, `printWorkflowBatchErrorSummary`. Statistics: `statisticsNotWritten`.
 **Contains:** every user-facing error message. New failure modes get a named function here rather than an inline `console.error`.
 
+### `idUtils.js`
+`isValidNumericId(id)` — whether a value is written the way every Silverfin id is: a positive whole number with no leading zeros.
+**Contains:** the one definition of a valid id, shared by `lib/cli/utils.js` (which exits on a bad one) and `lib/api/silverfinAuthorizer.js` (which returns `false`), so the two cannot disagree.
+
 ### `apiUtils.js`
 `checkAuthorizePartners`, `checkRequiredEnvVariables`, `responseSuccessHandler`, `responseErrorHandler` — the axios interceptor callbacks.
 
