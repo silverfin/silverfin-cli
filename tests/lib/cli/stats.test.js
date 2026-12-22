@@ -232,11 +232,12 @@ describe("cli/stats", () => {
       writeTemplate("export_files", "export_1");
       writeWorkflow("workflow_valid", VALID_WORKFLOW);
       const file = "reconciliation_texts/reconciliation_text_1/tests/reconciliation_text_1_liquid_test.yml";
-      execSyncSpy.mockReturnValue(Buffer.from(`M\t${file}\n\nA\t${file}\n`));
+      // Two commits, as git prints them with -z: status and path NUL ended, an extra NUL between commits
+      execSyncSpy.mockReturnValue(Buffer.from(`M\0${file}\0\0A\0${file}\0`));
 
       await stats.generateWorkflowOverview("2024-01-01", "workflow_valid");
 
-      expect(execSyncSpy).toHaveBeenCalledWith(expect.stringMatching(/^git log .*--no-merges --name-status/));
+      expect(execSyncSpy).toHaveBeenCalledWith(expect.stringMatching(/^git log .*--no-merges --no-renames --name-status -z/));
       const values = fs.readFileSync(path.join(tempDir, "stats", "workflow_valid_stats.csv"), "utf-8").trim().split("\r\n")[1].split(";");
       expect(values[3]).toBe("1"); // created
       expect(values[4]).toBe("1"); // updated
@@ -648,7 +649,7 @@ describe("cli/stats", () => {
       const TEMPLATE_INFO_FILE = "reconciliation_texts/reconciliation_text_1/template_info/reconciliation_text_1.md";
 
       const mockGitLog = (rows) => {
-        execSyncSpy.mockReturnValue(Buffer.from(rows.map(([activity, filePath]) => `${activity}\t${filePath}`).join("\n")));
+        execSyncSpy.mockReturnValue(Buffer.from(rows.map(([activity, filePath]) => `${activity}\0${filePath}\0`).join("\0")));
       };
 
       const readLastCsvValues = (fileName) => {
@@ -733,6 +734,24 @@ describe("cli/stats", () => {
         await stats.generateWorkflowOverview("2024-01-01", "workflow_exports");
 
         expect(readLastCsvValues("workflow_exports_stats.csv").slice(38)).toEqual(["1", "0"]);
+      });
+
+      it("should count the changes of a template whose name holds a non-ASCII character", async () => {
+        // A BE account template: a curly apostrophe, double spaces and a trailing space. Without -z
+        // git would print its paths quoted and escaped
+        const handle = "Op te stellen of  te ontvangen facturen -  Op te stellen of te ontvangen creditnota’s ";
+        writeTemplate("account_templates", handle, { unitTests: 1 });
+        writeTemplateInfo("account_templates", handle);
+        mockGitLog([
+          ["A", `account_templates/${handle}/tests/${handle}_liquid_test.yml`],
+          ["M", `account_templates/${handle}/template_info/${handle}.md`],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        const values = readLastCsvValues("overview.csv");
+        expect(values[2]).toBe("1"); // yaml files created in period
+        expect(values.slice(42)).toEqual(["0", "1"]); // template info md files created, modified
       });
 
       it("should run the git scan once for both the YAML and the template info counts", async () => {
