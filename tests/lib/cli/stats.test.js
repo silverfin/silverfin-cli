@@ -530,6 +530,24 @@ describe("cli/stats", () => {
       expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
     });
 
+    it("should count a template whose name holds a dot, for both its template info and its tests", async () => {
+      // An NL account template; a dot in the name used to be read as the start of the extension
+      const handle = "Handelscrediteuren incl. ouderdom";
+      writeTemplate("account_templates", handle, { unitTests: 2 });
+      writeTemplateInfo("account_templates", handle);
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+      const [header, row] = fs
+        .readFileSync(path.join(tempDir, "stats", "overview.csv"), "utf-8")
+        .trim()
+        .split("\r\n")
+        .map((line) => line.split(";"));
+      expect(row[header.indexOf("Account Templates - templates with yaml tests")]).toBe("1");
+      expect(row[header.indexOf("Account Templates - unit tests")]).toBe("2");
+    });
+
     it("should count only the templates belonging to the workflow", async () => {
       writeTemplate("reconciliation_texts", "reconciliation_text_1");
       // This template has a template_info md file but is NOT part of the workflow

@@ -601,6 +601,7 @@ Source: `lib/cli/stats.js`
 | `countTemplatesWithTemplateInfo` | should count a template once when its template_info folder holds several md files | Verifies that two md files in one `template_info` folder count one template, so the percentage cannot pass 100. |
 | `countTemplatesWithTemplateInfo` | should report every template type, and all of them together | Verifies the line for reconciliations, account templates, shared parts and export files, and that "All" is divided by the templates of all four types. |
 | `countTemplatesWithTemplateInfo` | should report 0% for a template type without templates | Verifies that a template type with no templates reports 0 (0%) without failing. |
+| `countTemplatesWithTemplateInfo` | should count a template whose name holds a dot, for both its template info and its tests | Verifies that the NL account template `Handelscrediteuren incl. ouderdom` is counted with a `template_info` md file, with YAML tests and with its two unit tests. |
 | `countTemplatesWithTemplateInfo` | should leave an empty template out of both sides of the percentage | Verifies that a template with an empty main liquid is counted neither as a template nor as one with a `template_info` md file. |
 | `countTemplatesWithTemplateInfo` | should count a template whose name holds spaces, an ampersand and brackets | Verifies that an account template name such as `Share capital & contributions (2)` is matched literally. |
 | `countTemplatesWithTemplateInfo` | should count only the templates belonging to the workflow | Verifies that in a workflow overview a template outside the workflow is not counted, and "All" is divided by the workflow's templates. |
@@ -883,6 +884,7 @@ Source: `lib/utils/fsUtils.js`
 | `getAllTemplatesOfAType` | should return empty array when no templates folder exists | Verifies that an empty array is returned when the template type folder does not exist. |
 | `getAllTemplatesOfAType` | should skip directories without config.json | Verifies that directories without a `config.json` are excluded from results. |
 | `getAllTemplatesOfAType` | should throw for invalid template type | Verifies that an unsupported type string causes `getAllTemplatesOfAType` to throw. |
+| `listExistingFiles` | should list a file whose name holds a dot by its last extension | Verifies that `Belcotax - on - web (forms 281.50).md` is listed as an md file next to a plain one, while `main.liquid` and `notes.md.bak` are not. |
 | `FOLDERS` | should have correct folder names for all template types | Verifies that the `FOLDERS` constant maps each template type key to the expected filesystem directory name. |
 | `createConfigIfMissing` | should create a default config for reconciliationText when missing | Verifies that a default `config.json` with the correct `handle`, `id`, `partner_id`, and `reconciliation_type` fields is created. |
 | `createConfigIfMissing` | should create a default config for sharedPart when missing | Verifies that a default `config.json` with the correct `name` field is created for a shared part. |
