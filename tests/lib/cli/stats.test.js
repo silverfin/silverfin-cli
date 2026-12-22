@@ -470,14 +470,27 @@ describe("cli/stats", () => {
       expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 0 (0%)`);
     });
 
-    it("should count a template once when its template_info folder holds several md files", async () => {
+    it("should count only the md file named after the template", async () => {
       writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("reconciliation_texts", "reconciliation_text_2");
       writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
       writeTemplateInfo("reconciliation_texts", "reconciliation_text_1", "notes.md");
+      // Another md file on its own is not the template's explainer
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_2", "notes.md");
 
       await stats.generateOverview("2024-01-01");
 
-      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (50%)`);
+    });
+
+    it("should not count an empty explainer as coverage", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      fs.writeFileSync(path.join(tempDir, "reconciliation_texts", "reconciliation_text_1", "template_info", "reconciliation_text_1.md"), "");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 0 (0%)`);
     });
 
     it("should report every template type, and all of them together", async () => {
@@ -721,6 +734,16 @@ describe("cli/stats", () => {
         // yaml files created in period, template info md files created in period
         expect(values[2]).toBe("1");
         expect(values[42]).toBe("0");
+      });
+
+      it("should count only changes to the md file named after the template", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1", "notes.md");
+        mockGitLog([["A", "reconciliation_texts/reconciliation_text_1/template_info/notes.md"]]);
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(readLastCsvValues("overview.csv").slice(42)).toEqual(["0", "0"]);
       });
 
       it("should skip an empty template_info md file", async () => {
