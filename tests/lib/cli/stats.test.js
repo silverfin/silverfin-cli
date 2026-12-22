@@ -746,6 +746,49 @@ describe("cli/stats", () => {
         expect(readLastCsvValues("overview.csv").slice(42)).toEqual(["0", "0"]);
       });
 
+      it("should take deleted files off the files created, for both YAML and template info md files", async () => {
+        const yamlFile = "reconciliation_texts/reconciliation_text_1/tests/reconciliation_text_1_liquid_test.yml";
+        writeTemplate("reconciliation_texts", "reconciliation_text_1", { unitTests: 1 });
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        // Both were added and later deleted in the period, so neither file is there any more
+        fs.rmSync(path.join(tempDir, yamlFile));
+        fs.rmSync(path.join(tempDir, TEMPLATE_INFO_FILE));
+        mockGitLog([
+          ["D", yamlFile],
+          ["D", TEMPLATE_INFO_FILE],
+          ["A", yamlFile],
+          ["A", TEMPLATE_INFO_FILE],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        const values = readLastCsvValues("overview.csv");
+        expect(values[2]).toBe("0"); // yaml files created in period
+        expect(values[42]).toBe("0"); // template info md files created in period
+      });
+
+      it("should take a deleted file off the files created when other files were added", async () => {
+        const yamlFile = (handle) => `reconciliation_texts/${handle}/tests/${handle}_liquid_test.yml`;
+        writeTemplate("reconciliation_texts", "reconciliation_text_1", { unitTests: 1 });
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        writeTemplate("reconciliation_texts", "reconciliation_text_2", { unitTests: 1 });
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_2");
+        // reconciliation_text_3 is gone: its files were deleted in the period
+        mockGitLog([
+          ["D", yamlFile("reconciliation_text_3")],
+          ["D", "reconciliation_texts/reconciliation_text_3/template_info/reconciliation_text_3.md"],
+          ["A", yamlFile("reconciliation_text_1")],
+          ["A", yamlFile("reconciliation_text_2")],
+          ["A", TEMPLATE_INFO_FILE],
+          ["A", "reconciliation_texts/reconciliation_text_2/template_info/reconciliation_text_2.md"],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(consola.log).toHaveBeenCalledWith("New YAML files created in the period: 1");
+        expect(consola.log).toHaveBeenCalledWith("New template info md files created in the period: 1");
+      });
+
       it("should skip an empty template_info md file", async () => {
         writeTemplate("reconciliation_texts", "reconciliation_text_1");
         writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
