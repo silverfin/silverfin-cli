@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.65.0] (22/12/2026)
+`silverfin stats` now reports how many templates have a functional explainer in their `template_info` folder (a non-empty `{handle}/template_info/{handle}.md`), as a count and a percentage per template type and for all templates, and how many of those md files were created (added minus deleted) and how many changes were made to existing ones in the `--since` period, counted the same way as the YAML files.
+The new figures are added as 12 columns at the end of `stats/overview.csv` and 10 at the end of each workflow CSV, so existing columns keep their places. As with earlier column additions, a stats file created by an earlier version keeps its old header.
+Also fixed: in `silverfin stats`, files deleted in the period are now taken off the YAML files created, so that figure can come out lower than in rows written by earlier versions, or even negative when more files were deleted than added, and templates whose name holds a dot or a character such as a curly apostrophe are no longer left out of the counts; `development-mode` now also watches liquid files whose name contains a dot.
+
 ## [1.64.0] (03/12/2026)
 Clearer error messages when a template command fails, and a command that fails now always reports it as failed, so a script or CI step stops instead of carrying on as if everything worked.
 

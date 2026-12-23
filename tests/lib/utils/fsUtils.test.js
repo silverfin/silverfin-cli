@@ -353,6 +353,29 @@ describe("fsUtils", () => {
     });
   });
 
+  // ─── listExistingFiles ────────────────────────────────────────────────────
+
+  describe("listExistingFiles", () => {
+    const writeFile = (relativePath) => {
+      const filePath = path.join(tempDir, relativePath);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, "content\n");
+      return fs.realpathSync(filePath);
+    };
+
+    it("should list a file whose name holds a dot by its last extension", () => {
+      const dotted = writeFile("reconciliation_texts/Belcotax - on - web (forms 281.50)/template_info/Belcotax - on - web (forms 281.50).md");
+      const plain = writeFile("reconciliation_texts/handle_1/template_info/handle_1.md");
+      writeFile("reconciliation_texts/handle_1/main.liquid");
+      writeFile("reconciliation_texts/handle_1/notes.md.bak");
+
+      const result = fsUtils.listExistingFiles("md").map((filePath) => fs.realpathSync(filePath));
+
+      expect(result).toHaveLength(2);
+      expect(result).toEqual(expect.arrayContaining([dotted, plain]));
+    });
+  });
+
   // ─── getTemplateFolderPath ────────────────────────────────────────────────
 
   describe("FOLDERS (getTemplateFolderPath equivalent)", () => {

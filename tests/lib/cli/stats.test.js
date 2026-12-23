@@ -232,11 +232,12 @@ describe("cli/stats", () => {
       writeTemplate("export_files", "export_1");
       writeWorkflow("workflow_valid", VALID_WORKFLOW);
       const file = "reconciliation_texts/reconciliation_text_1/tests/reconciliation_text_1_liquid_test.yml";
-      execSyncSpy.mockReturnValue(Buffer.from(`M\t${file}\n\nA\t${file}\n`));
+      // Two commits, as git prints them with -z: status and path NUL ended, an extra NUL between commits
+      execSyncSpy.mockReturnValue(Buffer.from(`M\0${file}\0\0A\0${file}\0`));
 
       await stats.generateWorkflowOverview("2024-01-01", "workflow_valid");
 
-      expect(execSyncSpy).toHaveBeenCalledWith(expect.stringMatching(/^git log .*--no-merges --name-status/));
+      expect(execSyncSpy).toHaveBeenCalledWith(expect.stringMatching(/^git log .*--no-merges --no-renames --name-status -z/));
       const values = fs.readFileSync(path.join(tempDir, "stats", "workflow_valid_stats.csv"), "utf-8").trim().split("\r\n")[1].split(";");
       expect(values[3]).toBe("1"); // created
       expect(values[4]).toBe("1"); // updated
@@ -424,6 +425,455 @@ describe("cli/stats", () => {
       const values = fs.readFileSync(path.join(tempDir, "stats", "overview.csv"), "utf-8").trim().split("\r\n")[1].split(";");
       // Reconciliations - templates with yaml tests (%)
       expect(Number(values[26])).toBe(100);
+    });
+  });
+
+  // ─── template_info md files ────────────────────────────────────────────────
+
+  describe("templates with a template_info md file", () => {
+    const writeMarkdown = (relativePath) => {
+      const filePath = path.join(tempDir, relativePath);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, "# Explainer\n\nWhat the template does\n");
+    };
+
+    const writeTemplateInfo = (folder, handle, fileName = `${handle}.md`) => {
+      writeMarkdown(path.join(folder, handle, "template_info", fileName));
+    };
+
+    // The template info line printed for a template type, e.g. "Reconciliations", or for "All"
+    const loggedTemplateInfoLine = (label) => {
+      const lines = consola.log.mock.calls.map(([line]) => String(line));
+      return lines.find((line) => line.startsWith(label) && line.includes(" with template info md:"));
+    };
+
+    it("should count a template whose template_info folder holds an md file", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("reconciliation_texts", "reconciliation_text_2");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (50%)`);
+    });
+
+    it("should ignore md files outside the template_info folder", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeMarkdown("reconciliation_texts/reconciliation_text_1/tests/README.md");
+      writeMarkdown("reconciliation_texts/reconciliation_text_1/README_functional.md");
+      writeMarkdown("reconciliation_texts/reconciliation_text_1/README.md");
+      writeMarkdown("styles/style_1/details.md");
+      writeMarkdown("README.md");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 0 (0%)`);
+    });
+
+    it("should count only the md file named after the template", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("reconciliation_texts", "reconciliation_text_2");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1", "notes.md");
+      // Another md file on its own is not the template's explainer
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_2", "notes.md");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (50%)`);
+    });
+
+    it("should not count an empty explainer as coverage", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      fs.writeFileSync(path.join(tempDir, "reconciliation_texts", "reconciliation_text_1", "template_info", "reconciliation_text_1.md"), "");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 0 (0%)`);
+    });
+
+    it("should report every template type, and all of them together", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("account_templates", "account_1");
+      writeTemplate("shared_parts", "shared_part_1");
+      writeTemplate("export_files", "export_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("account_templates", "account_1");
+      writeTemplateInfo("shared_parts", "shared_part_1");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Shared Parts")).toBe(`Shared Parts with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Export Files")).toBe(`Export Files with template info md: 0 (0%)`);
+      // Divided by the templates of all four types, not only reconciliations and account templates
+      expect(loggedTemplateInfoLine("All")).toBe(`All templates with template info md: 3 (75%)`);
+    });
+
+    it("should report 0% for a template type without templates", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Export Files")).toBe(`Export Files with template info md: 0 (0%)`);
+      expect(mockExit).not.toHaveBeenCalled();
+    });
+
+    it("should leave an empty template out of both sides of the percentage", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      writeTemplate("reconciliation_texts", "reconciliation_text_empty");
+      fs.writeFileSync(path.join(tempDir, "reconciliation_texts", "reconciliation_text_empty", "main.liquid"), "");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_empty");
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 1 (100%)`);
+    });
+
+    it("should count a template whose name holds spaces, an ampersand and brackets", async () => {
+      const handle = "Share capital & contributions (2)";
+      writeTemplate("account_templates", handle);
+      writeTemplateInfo("account_templates", handle);
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+    });
+
+    it("should count a template whose name holds a dot, for both its template info and its tests", async () => {
+      // An NL account template; a dot in the name used to be read as the start of the extension
+      const handle = "Handelscrediteuren incl. ouderdom";
+      writeTemplate("account_templates", handle, { unitTests: 2 });
+      writeTemplateInfo("account_templates", handle);
+
+      await stats.generateOverview("2024-01-01");
+
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+      const [header, row] = fs
+        .readFileSync(path.join(tempDir, "stats", "overview.csv"), "utf-8")
+        .trim()
+        .split("\r\n")
+        .map((line) => line.split(";"));
+      expect(row[header.indexOf("Account Templates - templates with yaml tests")]).toBe("1");
+      expect(row[header.indexOf("Account Templates - unit tests")]).toBe("2");
+    });
+
+    it("should count only the templates belonging to the workflow", async () => {
+      writeTemplate("reconciliation_texts", "reconciliation_text_1");
+      // This template has a template_info md file but is NOT part of the workflow
+      writeTemplate("reconciliation_texts", "reconciliation_text_outside");
+      writeTemplateInfo("reconciliation_texts", "reconciliation_text_outside");
+      writeTemplate("account_templates", "account_1");
+      writeTemplateInfo("account_templates", "account_1");
+      writeTemplate("export_files", "export_1");
+      writeWorkflow("workflow_valid", VALID_WORKFLOW);
+
+      await stats.generateWorkflowOverview("2024-01-01", "workflow_valid");
+
+      expect(loggedTemplateInfoLine("Reconciliations")).toBe(`Reconciliations with template info md: 0 (0%)`);
+      expect(loggedTemplateInfoLine("Account Templates")).toBe(`Account Templates with template info md: 1 (100%)`);
+      expect(loggedTemplateInfoLine("Export Files")).toBe(`Export Files with template info md: 0 (0%)`);
+      expect(loggedTemplateInfoLine("All")).toBe(`All templates with template info md: 1 (33.33%)`);
+    });
+
+    describe("in the stats CSVs", () => {
+      const readCsv = (fileName) => {
+        const lines = fs.readFileSync(path.join(tempDir, "stats", fileName), "utf-8").trim().split("\r\n");
+        return { lines, header: lines[0].split(";"), values: lines[1].split(";") };
+      };
+
+      it("should add the template info columns after the existing columns of the overview CSV", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { header } = readCsv("overview.csv");
+        expect(header).toHaveLength(44);
+        expect(header.slice(32, 42)).toEqual([
+          "All templates with template info md",
+          "All templates with template info md (%)",
+          "Reconciliations with template info md",
+          "Reconciliations with template info md (%)",
+          "Account Templates with template info md",
+          "Account Templates with template info md (%)",
+          "Shared Parts with template info md",
+          "Shared Parts with template info md (%)",
+          "Export Files with template info md",
+          "Export Files with template info md (%)",
+        ]);
+      });
+
+      it("should keep every existing column of the overview CSV in its place", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { header } = readCsv("overview.csv");
+        expect(header[0]).toBe("Period - Start");
+        expect(header[31]).toBe("Account Templates - templates with at least two tests (%)");
+      });
+
+      it("should write the template info counts under their columns in the overview CSV", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplate("reconciliation_texts", "reconciliation_text_2");
+        writeTemplate("account_templates", "account_1");
+        writeTemplate("shared_parts", "shared_part_1");
+        writeTemplate("export_files", "export_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("account_templates", "account_1");
+        writeTemplateInfo("shared_parts", "shared_part_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { values } = readCsv("overview.csv");
+        expect(values).toHaveLength(44);
+        // All, Reconciliations, Account Templates, Shared Parts, Export Files: count then %
+        expect(values.slice(32, 42)).toEqual(["3", "60", "1", "50", "1", "100", "1", "100", "0", "0"]);
+      });
+
+      it("should add the template info columns after the existing columns of a workflow CSV, without shared parts", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplate("account_templates", "account_1");
+        writeTemplate("export_files", "export_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("export_files", "export_1");
+        writeWorkflow("workflow_valid", VALID_WORKFLOW);
+
+        await stats.generateWorkflowOverview("2024-01-01", "workflow_valid");
+
+        const { header, values } = readCsv("workflow_valid_stats.csv");
+        expect(header).toHaveLength(40);
+        expect(header[29]).toBe("Account Templates - templates with at least two tests (%)");
+        expect(header.slice(30, 38)).toEqual([
+          "All templates with template info md",
+          "All templates with template info md (%)",
+          "Reconciliations with template info md",
+          "Reconciliations with template info md (%)",
+          "Account Templates with template info md",
+          "Account Templates with template info md (%)",
+          "Export Files with template info md",
+          "Export Files with template info md (%)",
+        ]);
+        expect(values.slice(30, 38)).toEqual(["2", "66.67", "1", "100", "0", "0", "1", "100"]);
+      });
+
+      it("should leave the header of an existing CSV untouched", async () => {
+        // A stats file written before the template info columns existed
+        const oldHeader = "Period - Start;Period - End;yaml files created in period";
+        fs.mkdirSync(path.join(tempDir, "stats"));
+        fs.writeFileSync(path.join(tempDir, "stats", "overview.csv"), `${oldHeader}\r\n2023-01-01;2023-12-31;1`);
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        const { lines } = readCsv("overview.csv");
+        expect(lines[0]).toBe(oldHeader);
+        expect(lines).toHaveLength(3);
+        expect(lines[2].split(";")).toHaveLength(44);
+      });
+    });
+
+    describe("created and modified in the period", () => {
+      const TEMPLATE_INFO_FILE = "reconciliation_texts/reconciliation_text_1/template_info/reconciliation_text_1.md";
+
+      const mockGitLog = (rows) => {
+        execSyncSpy.mockReturnValue(Buffer.from(rows.map(([activity, filePath]) => `${activity}\0${filePath}\0`).join("\0")));
+      };
+
+      const readLastCsvValues = (fileName) => {
+        const lines = fs.readFileSync(path.join(tempDir, "stats", fileName), "utf-8").trim().split("\r\n");
+        return lines[lines.length - 1].split(";");
+      };
+
+      it("should count added and modified template_info md files", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        mockGitLog([
+          ["A", TEMPLATE_INFO_FILE],
+          ["M", TEMPLATE_INFO_FILE],
+          ["M", TEMPLATE_INFO_FILE],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(consola.log).toHaveBeenCalledWith("New template info md files created in the period: 1");
+        expect(consola.log).toHaveBeenCalledWith("Updates to existing template info md files in the period: 2");
+        const values = readLastCsvValues("overview.csv");
+        expect(values.slice(42)).toEqual(["1", "2"]);
+      });
+
+      it("should add the period columns at the end of both CSVs", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplate("account_templates", "account_1");
+        writeTemplate("export_files", "export_1");
+        writeWorkflow("workflow_valid", VALID_WORKFLOW);
+
+        await stats.generateOverview("2024-01-01");
+        await stats.generateWorkflowOverview("2024-01-01", "workflow_valid");
+
+        for (const fileName of ["overview.csv", "workflow_valid_stats.csv"]) {
+          const header = fs.readFileSync(path.join(tempDir, "stats", fileName), "utf-8").split("\r\n")[0].split(";");
+          expect(header.slice(-2)).toEqual(["template info md files created in period", "template info md files modified in period"]);
+        }
+      });
+
+      it("should keep test READMEs out of the template info count and YAML files in the YAML count", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1", { unitTests: 1 });
+        writeMarkdown("reconciliation_texts/reconciliation_text_1/tests/README.md");
+        mockGitLog([
+          ["A", "reconciliation_texts/reconciliation_text_1/tests/README.md"],
+          ["A", "reconciliation_texts/reconciliation_text_1/tests/reconciliation_text_1_liquid_test.yml"],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        const values = readLastCsvValues("overview.csv");
+        // yaml files created in period, template info md files created in period
+        expect(values[2]).toBe("1");
+        expect(values[42]).toBe("0");
+      });
+
+      it("should count only changes to the md file named after the template", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1", "notes.md");
+        mockGitLog([["A", "reconciliation_texts/reconciliation_text_1/template_info/notes.md"]]);
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(readLastCsvValues("overview.csv").slice(42)).toEqual(["0", "0"]);
+      });
+
+      it("should take deleted files off the files created, for both YAML and template info md files", async () => {
+        const yamlFile = "reconciliation_texts/reconciliation_text_1/tests/reconciliation_text_1_liquid_test.yml";
+        writeTemplate("reconciliation_texts", "reconciliation_text_1", { unitTests: 1 });
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        // Both were added and later deleted in the period, so neither file is there any more
+        fs.rmSync(path.join(tempDir, yamlFile));
+        fs.rmSync(path.join(tempDir, TEMPLATE_INFO_FILE));
+        mockGitLog([
+          ["D", yamlFile],
+          ["D", TEMPLATE_INFO_FILE],
+          ["A", yamlFile],
+          ["A", TEMPLATE_INFO_FILE],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        const values = readLastCsvValues("overview.csv");
+        expect(values[2]).toBe("0"); // yaml files created in period
+        expect(values[42]).toBe("0"); // template info md files created in period
+      });
+
+      it("should take a deleted file off the files created when other files were added", async () => {
+        const yamlFile = (handle) => `reconciliation_texts/${handle}/tests/${handle}_liquid_test.yml`;
+        writeTemplate("reconciliation_texts", "reconciliation_text_1", { unitTests: 1 });
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        writeTemplate("reconciliation_texts", "reconciliation_text_2", { unitTests: 1 });
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_2");
+        // reconciliation_text_3 is gone: its files were deleted in the period
+        mockGitLog([
+          ["D", yamlFile("reconciliation_text_3")],
+          ["D", "reconciliation_texts/reconciliation_text_3/template_info/reconciliation_text_3.md"],
+          ["A", yamlFile("reconciliation_text_1")],
+          ["A", yamlFile("reconciliation_text_2")],
+          ["A", TEMPLATE_INFO_FILE],
+          ["A", "reconciliation_texts/reconciliation_text_2/template_info/reconciliation_text_2.md"],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(consola.log).toHaveBeenCalledWith("New YAML files created in the period: 1");
+        expect(consola.log).toHaveBeenCalledWith("New template info md files created in the period: 1");
+      });
+
+      it("should skip an empty template_info md file", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        fs.writeFileSync(path.join(tempDir, TEMPLATE_INFO_FILE), "");
+        mockGitLog([["A", TEMPLATE_INFO_FILE]]);
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(readLastCsvValues("overview.csv")[42]).toBe("0");
+      });
+
+      it("should count only the templates belonging to the workflow", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_outside");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_outside");
+        writeTemplate("export_files", "export_1");
+        writeTemplateInfo("export_files", "export_1");
+        // A shared part named like a template in the workflow is not part of it
+        writeTemplate("shared_parts", "export_1");
+        writeTemplateInfo("shared_parts", "export_1");
+        writeWorkflow("workflow_exports", { name: "Exports", templates: { reconciliations: [], accounts: [], exports: ["export_1"] } });
+        mockGitLog([
+          ["A", "reconciliation_texts/reconciliation_text_outside/template_info/reconciliation_text_outside.md"],
+          ["A", "export_files/export_1/template_info/export_1.md"],
+          ["A", "shared_parts/export_1/template_info/export_1.md"],
+        ]);
+
+        await stats.generateWorkflowOverview("2024-01-01", "workflow_exports");
+
+        expect(readLastCsvValues("workflow_exports_stats.csv").slice(38)).toEqual(["1", "0"]);
+      });
+
+      it("should count the changes of a template whose name holds a non-ASCII character", async () => {
+        // A BE account template: a curly apostrophe, double spaces and a trailing space. Without -z
+        // git would print its paths quoted and escaped
+        const handle = "Op te stellen of  te ontvangen facturen -  Op te stellen of te ontvangen creditnota’s ";
+        writeTemplate("account_templates", handle, { unitTests: 1 });
+        writeTemplateInfo("account_templates", handle);
+        mockGitLog([
+          ["A", `account_templates/${handle}/tests/${handle}_liquid_test.yml`],
+          ["M", `account_templates/${handle}/template_info/${handle}.md`],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        const values = readLastCsvValues("overview.csv");
+        expect(values[2]).toBe("1"); // yaml files created in period
+        expect(values.slice(42)).toEqual(["0", "1"]); // template info md files created, modified
+      });
+
+      it("should run the git scan once for both the YAML and the template info counts", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1", { unitTests: 1 });
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+        mockGitLog([
+          ["A", "reconciliation_texts/reconciliation_text_1/tests/reconciliation_text_1_liquid_test.yml"],
+          ["A", TEMPLATE_INFO_FILE],
+        ]);
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(execSyncSpy).toHaveBeenCalledTimes(1);
+        const values = readLastCsvValues("overview.csv");
+        expect(values[2]).toBe("1");
+        expect(values[42]).toBe("1");
+      });
+
+      it("should run the git scan for a workflow holding only export files", async () => {
+        writeTemplate("export_files", "export_1");
+        writeTemplateInfo("export_files", "export_1");
+        writeWorkflow("workflow_exports", { name: "Exports", templates: { reconciliations: [], accounts: [], exports: ["export_1"] } });
+        mockGitLog([["A", "export_files/export_1/template_info/export_1.md"]]);
+
+        await stats.generateWorkflowOverview("2024-01-01", "workflow_exports");
+
+        expect(execSyncSpy).toHaveBeenCalledTimes(1);
+        expect(readLastCsvValues("workflow_exports_stats.csv")[38]).toBe("1");
+      });
+
+      it("should report zero when no files changed", async () => {
+        writeTemplate("reconciliation_texts", "reconciliation_text_1");
+        writeTemplateInfo("reconciliation_texts", "reconciliation_text_1");
+
+        await stats.generateOverview("2024-01-01");
+
+        expect(readLastCsvValues("overview.csv").slice(42)).toEqual(["0", "0"]);
+      });
     });
   });
 
